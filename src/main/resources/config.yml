@@ -1,22 +1,17 @@
-# UltimateItemsEditor - configuration
-# (templates = palettes.yml, enchantment/attribute styles = enchantsstyle/*.yml, texts = messages/<language>.yml)
-
-# Main modules. Restart the server after changing these switches.
+# UltimateItemsEditor 2.3.1 | /ie modules | /ie modules consumables off
+# Usa true o false sin comillas. Guarda y reinicia el servidor para aplicar.
+# /ie rules reload solo recarga las reglas y sus ajustes internos.
 modules:
+  # Editor básico. Al apagar vanilla también se apagan los siguientes controles.
   vanilla: true
-  # Templates and component editing require vanilla and the modern API.
   templates: true
   components: true
-  saved-items: true
-  # Only standalone files in rules/. Catalog and item skills are independent.
-  rule-files: true
-  placeholderapi: true
-  # Individual vanilla editor buttons. Armor sets require components.
+  armor-sets: false  # requiere components
   editors:
     name: true
     lore: true
     flags: true
-    enchantments: true
+    enchantments: true  # encantamientos normales
     attributes: true
     durability: true
     unbreakable: true
@@ -24,11 +19,20 @@ modules:
     book: true
     skull: true
     leather: true
-  custom-commands: true
-  # Controls the reward editor, commands and activation listener independently.
+
+  # Independientes del editor básico y de las reglas.
+  saved-items: true
   consumables: true
-  # Loads the catalog, the custom enchantment editor and enchant-bound rules.
-  custom-enchantments: true
+
+  # Motor de eventos. Si está apagado, se desactivan los cinco siguientes.
+  triggers: true
+  custom-commands: true     # reglas generales y etiquetas de objeto
+  custom-items: true        # habilidades, requiere custom-commands
+  custom-enchantments: true # catálogo, libros y efectos. Requiere API moderna.
+  rule-files: true          # rules/*.yml, requiere custom-commands o custom-enchantments
+  mythicmobs: true          # requiere MythicMobs instalado y reglas activas
+
+  placeholderapi: true      # requiere PlaceholderAPI instalado
 
 # Updated when applying/removing an enchant or using /ie tag refresh.
 custom-enchant-display:
@@ -37,15 +41,6 @@ custom-enchant-display:
   roman: true
   # 0 = unlimited. Existing levels can still be changed or removed.
   max-per-item: 0
-
-# Optional native attribute bonuses for equipped armor of the same set.
-vanilla-armor-sets:
-  enabled: false
-
-# Optional target recognition for conditions in rules and item skills.
-integrations:
-  mythicmobs:
-    enabled: true
 
 # Language of the plugin messages AND of the texts written into item lore (enchantment names,
 # attribute names, %lang:key% used inside templates). Any file in plugins/UltimateItemsEditor/messages/ works:
@@ -72,15 +67,13 @@ keep-item-lore: true
 # Triggers: rules that react to what players do (clicks, attacks, breaking blocks, ...) and run actions.
 # Rules live in plugins/UltimateItemsEditor/rules/*.yml (see examples.yml). With no rules nothing is registered.
 triggers:
-  # false = the trigger engine never registers a listener or a task.
-  enabled: true
   # PERIODIC rules are checked every this many ticks (20 = once per second) for every online player.
   periodic-base-ticks: 20
   # A rule that throws this many errors is switched off until /ie rules reload.
   max-rule-errors: 5
 
 # Optional ways to obtain catalog enchantments through native Minecraft interfaces.
-# Requires modules.custom-enchantments and triggers.enabled. Reload with /ie rules reload.
+# Requires modules.custom-enchantments and modules.triggers. Reload with /ie rules reload.
 custom-enchant-acquisition:
   table:
     enabled: false
@@ -114,20 +107,10 @@ enchantment-performance:
   # Spread periodic player checks across this many ticks of each trigger interval (1–20).
   periodic-spread-ticks: 8
 
-# Consumable items: items that run console commands when clicked and are used up (/ie consumable).
-# Each one is a file in plugins/UltimateItemsEditor/consumables/. With none, no listener is registered.
-consumables:
-  enabled: true
-
 # Menus
 gui:
   # A soft click sound when a menu button is pressed.
   click-sounds: true
-
-# Custom items: items with skills (triggers, conditions and actions that belong to the item) (/ie customitem).
-# Each one is a file in plugins/UltimateItemsEditor/customitems/. Their skills run on the trigger engine.
-customitems:
-  enabled: true
 
 # Menus for /ie save, /ie manage and /ie list. Keep IDs stable when changing the name or icon.
 # Use lowercase letters, numbers, _ or -. "all" and "uncategorized" are reserved.

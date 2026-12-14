@@ -1,6 +1,8 @@
 package at.dumphey.itemeditor.commands;
 
 import at.dumphey.itemeditor.UltimateItemsEditor;
+import at.dumphey.itemeditor.ModuleConfig;
+import at.dumphey.itemeditor.PluginModules;
 import at.dumphey.itemeditor.itemeditor.modules.list.ItemGiveUiScreen;
 import at.dumphey.itemeditor.itemeditor.modules.list.SavedCategoryUiScreen;
 import at.dumphey.itemeditor.itemeditor.storage.SerializedItem;
@@ -55,7 +57,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         if (args[0].equalsIgnoreCase("version")) {
             showVersion(sender);
         } else if (args[0].equalsIgnoreCase("modules")) {
-            showModules(sender);
+            showModules(sender, args);
         } else if (!isPlayer && java.util.Arrays.asList("edit","reopen","save","get","manage","tag")
                 .contains(args[0].toLowerCase(java.util.Locale.ROOT))) {
             sender.sendMessage(lang().prefixed("player-only"));
@@ -247,6 +249,12 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(Permissions.WILDCARD)) return java.util.Collections.emptyList();
+        if (args.length >= 2 && args[0].equalsIgnoreCase("modules")) {
+            if (args.length == 2) return filterByString(ModuleConfig.KEYS, args[1]);
+            if (args.length == 3 && ModuleConfig.KEYS.contains(args[1]))
+                return filterByString(java.util.Arrays.asList("on", "off"), args[2]);
+            return java.util.Collections.emptyList();
+        }
         if (args.length > 0 && itemEditor.modules().disabledCommand(args[0], args.length > 2 ? args[1] : null) != null) {
             return java.util.Collections.emptyList();
         }
@@ -334,25 +342,53 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
                 UltimateItemsEditor.getInstance().getDescription().getVersion(), "%server%", Bukkit.getBukkitVersion()));
     }
 
-    private void showModules(CommandSender sender) {
-        at.dumphey.itemeditor.PluginModules m = itemEditor.modules();
-        sender.sendMessage(lang().prefixed("uie-modules"));
-        status(sender, "vanilla", m.vanilla());
-        status(sender, "templates", m.templates());
-        status(sender, "components", m.components());
-        status(sender, "saved-items", m.savedItems());
-        status(sender, "custom-commands", m.customCommands());
-        status(sender, "custom-enchantments", m.customEnchantments());
-        status(sender, "consumables", m.consumables());
-        status(sender, "triggers", m.triggerEngine() && itemEditor.getTriggerEngine().isEnabled());
-        status(sender, "rule-files", m.ruleFiles() && (m.customCommands() || m.customEnchantments())
-                && itemEditor.getTriggerEngine().isEnabled());
-        status(sender, "vanilla-armor-sets", UltimateItemsEditor.getInstance().armorSets() != null);
-        status(sender, "PlaceholderAPI", UltimateItemsEditor.getInstance().isPlaceholderApiEnabled());
-    }
-
-    private void status(CommandSender sender, String id, boolean enabled) {
-        sender.sendMessage((enabled ? "§aON  " : "§cOFF ") + "§f" + id);
+    private void showModules(CommandSender sender, String[] args) {
+        UltimateItemsEditor plugin = UltimateItemsEditor.getInstance();
+        PluginModules current = itemEditor.modules();
+        String id = args.length > 1 ? args[1].toLowerCase(java.util.Locale.ROOT) : null;
+        if ((id != null && !ModuleConfig.KEYS.contains(id)) || args.length > 3
+                || (args.length == 3 && !args[2].matches("(?i)on|off|true|false"))) {
+            sender.sendMessage(lang().prefixed("modules-usage"));
+            return;
+        }
+        try {
+            if (args.length == 3) {
+                ModuleConfig.set(plugin.moduleFile(), id, args[2].matches("(?i)on|true"));
+                plugin.reloadConfig();
+                sender.sendMessage(lang().prefixed("modules-saved"));
+            }
+            PluginModules next = new PluginModules(ModuleConfig.read(plugin.moduleFile()),
+                    at.dumphey.itemeditor.compatibility.VersionUtils.hasModernItemApi());
+            sender.sendMessage(lang().prefixed("uie-modules"));
+            for (String key : ModuleConfig.KEYS) {
+                if (id != null && !id.equals(key)) continue;
+                boolean running = current.active(key);
+                String reason = current.dependency(key);
+                if (key.equals("triggers") && running && !current.customCommands() && !current.customEnchantments()) {
+                    running = false;
+                    reason = "custom-commands / custom-enchantments";
+                }
+                if (key.equals("placeholderapi") && !plugin.isPlaceholderApiEnabled()) {
+                    running = false;
+                    reason = "PlaceholderAPI";
+                }
+                if (key.equals("mythicmobs") && running && !itemEditor.getTriggerEngine().hasMythicMobs()) {
+                    running = false;
+                    reason = "MythicMobs";
+                }
+                String line = (running ? "§aON  " : "§cOFF ") + "§f" + key;
+                if (!running && current.requested(key) && reason != null) line += " §7(" + reason + ")";
+                if (current.requested(key) != next.requested(key) || current.active(key) != next.active(key))
+                    line += " §e→ " + (next.active(key) ? "ON" : "OFF") + " *";
+                if (next.requested(key) && next.dependency(key) != null && !next.active(key)
+                        && (!current.requested(key) || current.active(key)))
+                    line += " §7(" + next.dependency(key) + ")";
+                sender.sendMessage(line);
+            }
+            if (id == null) sender.sendMessage(lang().msg("modules-usage"));
+        } catch (java.io.IOException | org.bukkit.configuration.InvalidConfigurationException failure) {
+            sender.sendMessage(lang().prefixed("modules-error") + " " + failure.getMessage());
+        }
     }
 
     private void help(CommandSender sender, String command, String sub, String key, boolean playerOnly) {

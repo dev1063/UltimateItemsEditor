@@ -48,12 +48,24 @@ public final class UltimateItemsEditor extends JavaPlugin {
         warnIfLegacyPluginIsPresent();
 
         saveDefaultConfig();
+        try {
+            java.nio.file.Path backup = ModuleConfig.migrate(moduleFile());
+            if (backup != null) getLogger().info("Configuración migrada. Copia: " + backup);
+            reloadConfig();
+        } catch (IOException | org.bukkit.configuration.InvalidConfigurationException failure) {
+            getLogger().log(Level.SEVERE, "Revisa config.yml. No se ha iniciado el plugin: " + failure.getMessage(), failure);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        for (String key : getConfig().getConfigurationSection("modules").getKeys(true)) {
+            if (!key.equals("editors") && !ModuleConfig.KEYS.contains(key))
+                getLogger().warning("Opción desconocida en config.yml: modules." + key);
+        }
         modules = new PluginModules(getConfig(), VersionUtils.hasModernItemApi());
 
         final ItemEditor editor = ItemEditor.INSTANCE;
         editor.getStyleService().load();
-        if (modules.components()
-                && getConfig().getBoolean("vanilla-armor-sets.enabled", false)) {
+        if (modules.active("armor-sets")) {
             armorSets = new ArmorSets(this);
             armorSets.start();
         }
@@ -90,6 +102,10 @@ public final class UltimateItemsEditor extends JavaPlugin {
 
     public ArmorSets armorSets() {
         return armorSets;
+    }
+
+    public java.nio.file.Path moduleFile() {
+        return getDataFolder().toPath().resolve("config.yml");
     }
 
     public PluginModules modules() {

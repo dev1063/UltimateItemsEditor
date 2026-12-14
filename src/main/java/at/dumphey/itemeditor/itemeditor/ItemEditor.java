@@ -75,7 +75,7 @@ public class ItemEditor implements Listener {
         this.itemStorage = new ItemStorage();
         final UltimateItemsEditor plugin = UltimateItemsEditor.getInstance();
         this.modules = plugin.modules();
-        this.editorMenu = EditorMenu.withDefaults(modules.vanilla(), modules.customCommands(), modules.customEnchantments(),
+        this.editorMenu = EditorMenu.withDefaults(modules.vanilla(), modules.active("custom-items"), modules.customEnchantments(),
                 modules.consumables(), VersionUtils.hasModernItemApi());
         modules.configure(editorMenu);
         this.styleService = new StyleService(plugin, modules.templates());

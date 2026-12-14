@@ -78,7 +78,7 @@ public final class ConsumableManager {
 
     void load() {
         shutdown();
-        enabled = plugin.getConfig().getBoolean("consumables.enabled", true);
+        enabled = true; // Manager exists only for an active startup module.
         if (!enabled) {
             return;
         }
@@ -313,7 +313,7 @@ public final class ConsumableManager {
     private Consumable create(String id, ItemStack item, List<String> commands, List<Object> actions)
             throws ConfigException, IOException {
         if (!enabled) {
-            throw new ConfigException("consumables.enabled is false");
+            throw new ConfigException("modules.consumables is false");
         }
         id = ItemTags.normalize(id);
         final ParseContext pc = new ParseContext(engine, "consumables/" + id + ".yml");

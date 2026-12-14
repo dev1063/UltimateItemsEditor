@@ -1,4 +1,4 @@
-# Enable vanilla-armor-sets.enabled in config.yml and restart.
+# Enable modules.armor-sets in config.yml and restart.
 # The same set ID can be applied to any armor slot, including an elytra.
 # Bonuses stack unless exact: true requires that exact number of equipped pieces.
 sets:

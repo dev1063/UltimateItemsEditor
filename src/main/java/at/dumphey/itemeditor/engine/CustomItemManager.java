@@ -66,7 +66,7 @@ public final class CustomItemManager {
 
     void load() {
         shutdown();
-        enabled = plugin.getConfig().getBoolean("customitems.enabled", true);
+        enabled = true; // Manager exists only for an active startup module.
         if (!enabled) {
             return;
         }

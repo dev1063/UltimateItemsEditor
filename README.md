@@ -15,7 +15,7 @@ Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, cre
 ## Instalación y actualización
 
 1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-2.3.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+2. Coloca `UltimateItemsEditor-2.3.1.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
 El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de
@@ -44,9 +44,14 @@ Si vienes de **Item Editor 2**, retira su JAR para evitar el conflicto por `/ie`
 | `modules.rule-files` | `true` | Carga de reglas independientes en rules/. |
 | `modules.placeholderapi` | `true` | Sustituciones con PlaceholderAPI. |
 
-Consulta `/ie help`, `/ie version` y `/ie modules`. Usa `/ie language spanish` para ver la ayuda en español. Reinicia el servidor al cambiar un módulo. Las instalaciones anteriores mantienen sus valores explícitos. Las pestañas de los módulos
-apagados muestran cristal naranja. Si un archivo anterior carece de `modules.consumables`, conserva el estado heredado
-de `modules.custom-commands`. `triggers.enabled`, `consumables.enabled` y `customitems.enabled` controlan funciones dentro de los módulos.
+Consulta `/ie modules` para ver el estado actual. Usa TAB para elegir una de las 24 claves y guarda con `/ie modules editors.lore off` o `/ie modules consumables on`. Un asterisco indica ajustes pendientes. Reinicia el servidor para aplicarlos. Las pestañas desactivadas se ocultan.
+
+Al actualizar a 2.3.1, se guarda una copia config-pre-2.3.1-*.bak antes de migrar las claves antiguas. Si cualquiera de los dos controles anteriores de consumibles estaba desactivado se conserva ese estado. Usa booleanos sin comillas.
+
+- `modules.triggers` controla reglas, habilidades y encantamientos personalizados. Los consumibles funcionan por separado.
+- `modules.custom-items` requiere `modules.custom-commands`. Puedes mantener reglas generales sin cargar habilidades.
+- `modules.armor-sets` requiere `modules.components`. `modules.mythicmobs` requiere MythicMobs y reglas activas.
+- `/ie language spanish` selecciona los mensajes en español.
 
 - **Editar lo que sostienes:** `/ie edit`. El editor recuerda la pestaña y página. Usa **Finalizar** para devolver el ítem editado a la mano.
 - **Administrar ítems guardados:** `/ie manage` y `/ie list` abren el gestor por categorías.
@@ -87,7 +92,7 @@ En APIs con soporte moderno, **Ítems especiales → Componentes nativos** permi
 velocidad de herramientas, durabilidad, rareza vanilla, `CustomModelData` y brillo. Los modelos necesitan un
 paquete de recursos.
 
-Los conjuntos de armadura se activan con `vanilla-armor-sets.enabled: true` y un reinicio. Edita `armor-sets.yml`
+Los conjuntos de armadura se activan con `modules.armor-sets: true` y un reinicio. Edita `armor-sets.yml`
 para definir bonos por número de piezas, y asigna su ID a las piezas desde **Componentes nativos → Conjunto de
 armadura**. Los valores se acumulan a partir del umbral. Usa `exact: true` para un bono que solo se aplica al vestir
 ese número de piezas. Una pieza puede ser un élitro. Los bonos de atributo se actualizan al detectar un cambio
@@ -103,7 +108,7 @@ En 2.3.0 el catálogo muestra el nombre gris y el nivel en números romanos al p
 - En config.yml, `custom-enchant-display.max-per-item` limita encantamientos del catálogo (0 sin límite). En esa sección puedes cambiar `roman`, `glint` y `enabled`.
 - Tras `/ie rules reload`, usa `/ie tag refresh` con el objeto antiguo en la mano. Los cambios de aspecto no recorren inventarios. Los límites y conflictos se validan en nuevas aplicaciones. Para quitar la presentación antes de apagar el módulo, desactiva la visualización y actualiza los objetos.
 
-1. Activa `modules.custom-enchantments: true` y reinicia. Deja `triggers.enabled: true` para ejecutarlos.
+1. Activa `modules.custom-enchantments: true` y reinicia. Deja `modules.triggers: true` para ejecutarlos.
 2. Abre **`/ie edit` → Encantamientos custom → Catálogo de encantamientos**. El menú muestra las opciones compatibles con el material y los encantamientos ya aplicados.
 3. Elige el nivel o quita uno existente. También puedes ejecutar `/ie tag enchant <id> <nivel>` con el ítem en la mano. El nivel `0` elimina la etiqueta. `/ie tag info` muestra las etiquetas instaladas.
 
@@ -300,7 +305,7 @@ En **Comportamiento → Ítems personalizados**, crea una definición y añade h
 ### Habilidades contra MythicMobs
 
 Con MythicMobs 5 instalado, reinicia el servidor para habilitar la integración opcional. Puedes apagarla con
-`integrations.mythicmobs.enabled: false` y `/ie rules reload`. Sin integración activa, `mythic-mob` devuelve falso
+`modules.mythicmobs: false` y `/ie rules reload`. Sin integración activa, `mythic-mob` devuelve falso
 y la habilidad que lo exige queda inactiva. Las demás habilidades siguen funcionando.
 
 En **Comportamiento → Ítems personalizados**, crea una habilidad con activador `ATTACK`. Añade la condición
@@ -396,7 +401,7 @@ Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 21**. Con
 mvn clean package
 ```
 
-El JAR se genera en `target/UltimateItemsEditor-2.3.0.jar`.
+El JAR se genera en `target/UltimateItemsEditor-2.3.1.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.
