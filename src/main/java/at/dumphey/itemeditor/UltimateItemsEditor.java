@@ -52,7 +52,7 @@ public final class UltimateItemsEditor extends JavaPlugin {
 
         final ItemEditor editor = ItemEditor.INSTANCE;
         editor.getStyleService().load();
-        if (modules.vanilla() && VersionUtils.hasModernItemApi()
+        if (modules.components()
                 && getConfig().getBoolean("vanilla-armor-sets.enabled", false)) {
             armorSets = new ArmorSets(this);
             armorSets.start();
@@ -68,11 +68,11 @@ public final class UltimateItemsEditor extends JavaPlugin {
 
         registerCommands();
         getServer().getPluginManager().registerEvents(new InventoryClickListener(), this);
-        if (modules.itemEditor()) {
+        if (modules.itemEditor() || modules.savedItems()) {
             getServer().getPluginManager().registerEvents(new PlayerChatListener(), this);
         }
         getServer().getPluginManager().registerEvents(new PlayerQuitListener(), this);
-        editor.getItemStorage().reload();
+        if (modules.savedItems()) editor.getItemStorage().reload();
 
         if (modules.vanilla() && isPlaceholderApiEnabled()) {
             getLogger().info("Enabled PlaceholderAPI support.");
@@ -97,7 +97,7 @@ public final class UltimateItemsEditor extends JavaPlugin {
     }
 
     public boolean isPlaceholderApiEnabled() {
-        return getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
+        return modules.placeholder() && getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
     }
 
     @Override

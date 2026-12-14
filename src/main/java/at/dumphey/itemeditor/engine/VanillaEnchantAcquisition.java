@@ -139,7 +139,12 @@ final class VanillaEnchantAcquisition implements Listener {
                     || lapis == null || lapis.getType() != Material.LAPIS_LAZULI || lapis.getAmount() < offer) return;
         }
 
-        final Book selected = draw(options, engine.tags().read(item), offer, tableWeights,
+        final ItemTagData existing = engine.tags().read(item);
+        final List<EnchantCatalog.Entry> eligible = new ArrayList<>();
+        for (EnchantCatalog.Entry option : options) {
+            if (catalog.allows(existing, option.id())) eligible.add(option);
+        }
+        final Book selected = draw(eligible, existing, offer, tableWeights,
                 ThreadLocalRandom.current()::nextInt);
         if (selected != null && catalog.apply(item, selected.id, selected.level)) {
             player.sendMessage(ChatColor.LIGHT_PURPLE + catalog.get(selected.id).name() + ChatColor.WHITE + " " + selected.level);
@@ -333,7 +338,7 @@ final class VanillaEnchantAcquisition implements Listener {
         final EnchantCatalog.Entry entry = catalog.get(book.id);
         if (entry == null || book.level > entry.maxLevel() || !entry.accepts(base.getType())) return false;
         final ItemTagData tags = engine.tags().read(base);
-        return tags == null || tags.level(book.id) < book.level;
+        return catalog.allows(tags, book.id) && (tags == null || tags.level(book.id) < book.level);
     }
 
     private ItemStack result(ItemStack base, Book book) {

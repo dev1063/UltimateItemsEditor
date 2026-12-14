@@ -11,6 +11,17 @@ public final class PluginModules {
     public static final String CONSUMABLES = "consumables";
     public static final String CUSTOM_ENCHANTMENTS = "custom-enchantments";
 
+    private final java.util.Set<String> disabledEditors = new java.util.HashSet<>();
+    private final boolean templates, savedItems, components, placeholder, ruleFiles;
+    public boolean templates() { return templates; }
+    public boolean savedItems() { return savedItems; }
+    public boolean components() { return components; }
+    public boolean placeholder() { return placeholder; }
+    public boolean ruleFiles() { return ruleFiles; }
+    public void configure(at.dumphey.itemeditor.itemeditor.modules.home.EditorMenu menu) {
+        disabledEditors.forEach(menu::unregisterOption);
+    }
+
     private final boolean vanilla;
     private final boolean customCommands;
     private final boolean customEnchantments;
@@ -24,10 +35,20 @@ public final class PluginModules {
     public PluginModules(Configuration config, boolean modernApi) {
         this.modernApi = modernApi;
         vanilla = config.getBoolean("modules." + VANILLA, true);
+        templates = vanilla && modernApi && config.getBoolean("modules.templates", true);
+        components = vanilla && modernApi && config.getBoolean("modules.components", true);
+        savedItems = config.getBoolean("modules.saved-items", true);
+        placeholder = config.getBoolean("modules.placeholderapi", true);
+        ruleFiles = config.getBoolean("modules.rule-files", true);
+        if (!templates) disabledEditors.add("template");
+        if (!components) disabledEditors.add("components");
+        for (String id : "name lore flags enchantments attributes durability unbreakable potions book skull leather".split(" ")) {
+            if (!config.getBoolean("modules.editors." + id, true)) disabledEditors.add(id);
+        }
         customCommands = config.getBoolean("modules." + CUSTOM_COMMANDS, true);
         consumables = config.isSet("modules." + CONSUMABLES)
                 ? config.getBoolean("modules." + CONSUMABLES) : customCommands;
-        customEnchantments = modernApi && config.getBoolean("modules." + CUSTOM_ENCHANTMENTS, false);
+        customEnchantments = modernApi && config.getBoolean("modules." + CUSTOM_ENCHANTMENTS, true);
     }
 
     public boolean vanilla() {
@@ -58,10 +79,12 @@ public final class PluginModules {
     public String disabledCommand(String command, String subcommand) {
         switch (command.toLowerCase(Locale.ROOT)) {
             case "template":
-                return vanilla && modernApi ? null : VANILLA;
+                return templates ? null : (vanilla ? "templates" : VANILLA);
+            case "save": case "get": case "manage": case "give": case "delete": case "list":
+                return savedItems ? null : "saved-items";
             case "edit":
             case "reopen":
-                return null; // The editor can show disabled module pages.
+                return itemEditor() ? null : "vanilla / custom-commands / consumables / custom-enchantments";
             case "consumable":
                 return consumables ? null : CONSUMABLES;
             case "customitem":
@@ -70,7 +93,7 @@ public final class PluginModules {
             case "rules":
                 return triggerEngine() ? null : CUSTOM_COMMANDS + ", " + CUSTOM_ENCHANTMENTS + ", " + CONSUMABLES;
             case "tag":
-                if ("enchant".equalsIgnoreCase(subcommand)) {
+                if ("enchant".equalsIgnoreCase(subcommand) || "refresh".equalsIgnoreCase(subcommand)) {
                     return customEnchantments ? null : CUSTOM_ENCHANTMENTS;
                 }
                 if ("item".equalsIgnoreCase(subcommand)) {

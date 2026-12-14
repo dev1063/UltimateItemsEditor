@@ -250,7 +250,10 @@ public final class TriggerEngine {
 
         if (!customCommands && !customEnchantments) return; // Consumables run on their own interaction listener.
         final File folder = new File(plugin.getDataFolder(), "rules");
-        if (!folder.exists()) {
+        final boolean readFiles = plugin instanceof at.dumphey.itemeditor.UltimateItemsEditor
+                ? ((at.dumphey.itemeditor.UltimateItemsEditor) plugin).modules().ruleFiles()
+                : plugin.getConfig().getBoolean("modules.rule-files", true);
+        if (readFiles && !folder.exists()) {
             try {
                 plugin.saveResource("rules/examples.yml", false);
             } catch (IllegalArgumentException e) {
@@ -259,7 +262,7 @@ public final class TriggerEngine {
         }
         final RuleLoader loader = new RuleLoader(this);
         final List<Rule> loaded = new ArrayList<>(catalogRules);
-        loaded.addAll(loader.loadAll(folder));
+        if (readFiles) loaded.addAll(loader.loadAll(folder));
         disabledInFiles = loader.disabledCount();
         addRules(loaded);
         if (enchantCatalog != null) {

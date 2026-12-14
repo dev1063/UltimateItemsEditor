@@ -4,11 +4,39 @@
 # Main modules. Restart the server after changing these switches.
 modules:
   vanilla: true
+  # Templates and component editing require vanilla and the modern API.
+  templates: true
+  components: true
+  saved-items: true
+  # Only standalone files in rules/. Catalog and item skills are independent.
+  rule-files: true
+  placeholderapi: true
+  # Individual vanilla editor buttons. Armor sets require components.
+  editors:
+    name: true
+    lore: true
+    flags: true
+    enchantments: true
+    attributes: true
+    durability: true
+    unbreakable: true
+    potions: true
+    book: true
+    skull: true
+    leather: true
   custom-commands: true
   # Controls the reward editor, commands and activation listener independently.
   consumables: true
   # Loads the catalog, the custom enchantment editor and enchant-bound rules.
-  custom-enchantments: false
+  custom-enchantments: true
+
+# Updated when applying/removing an enchant or using /ie tag refresh.
+custom-enchant-display:
+  enabled: true
+  glint: true
+  roman: true
+  # 0 = unlimited. Existing levels can still be changed or removed.
+  max-per-item: 0
 
 # Optional native attribute bonuses for equipped armor of the same set.
 vanilla-armor-sets:

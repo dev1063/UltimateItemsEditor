@@ -15,7 +15,7 @@ Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, cre
 ## Instalación y actualización
 
 1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-2.2.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+2. Coloca `UltimateItemsEditor-2.3.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
 El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de
@@ -36,9 +36,15 @@ Si vienes de **Item Editor 2**, retira su JAR para evitar el conflicto por `/ie`
 | `modules.vanilla` | `true` | Pestañas de aspecto, propiedades e ítems especiales. Incluye nombres, lore, encantamientos vanilla, atributos, durabilidad, pociones, libros, cabezas, cuero y plantillas. |
 | `modules.custom-commands` | `true` | Pestaña **Comportamiento**, ítems con habilidades y reglas generales o vinculadas a ítems. |
 | `modules.consumables` | `true` | Pestaña **Consumibles**, asistente para premios y activación independiente. |
-| `modules.custom-enchantments` | `false` | Catálogo, aplicación, adquisición y reglas de encantamientos personalizados. |
+| `modules.custom-enchantments` | `true` | Catálogo, aplicación, adquisición y reglas de encantamientos personalizados. |
+| `modules.saved-items` | `true` | Carga y comandos de objetos guardados. Apagarlo conserva los archivos. |
+| `modules.templates` | `true` | Plantillas, estilos y comandos de plantillas. Requiere vanilla y API moderna. |
+| `modules.components` | `true` | Componentes y acceso a sets de armadura. Requiere vanilla y API moderna. |
+| `modules.editors.<opción>` | `true` | Un interruptor por botón vanilla, por ejemplo `modules.editors.potions`. |
+| `modules.rule-files` | `true` | Carga de reglas independientes en rules/. |
+| `modules.placeholderapi` | `true` | Sustituciones con PlaceholderAPI. |
 
-Reinicia el servidor al cambiar un módulo. Los ítems guardados y el idioma siguen disponibles con los módulos desactivados. Las pestañas de los módulos
+Consulta `/ie help`, `/ie version` y `/ie modules`. Usa `/ie language spanish` para ver la ayuda en español. Reinicia el servidor al cambiar un módulo. Las instalaciones anteriores mantienen sus valores explícitos. Las pestañas de los módulos
 apagados muestran cristal naranja. Si un archivo anterior carece de `modules.consumables`, conserva el estado heredado
 de `modules.custom-commands`. `triggers.enabled`, `consumables.enabled` y `customitems.enabled` controlan funciones dentro de los módulos.
 
@@ -89,6 +95,13 @@ de equipo. Si Paper expone su evento de armadura, se actualizan al tick siguient
 durante el segundo, repartiendo jugadores entre ticks.
 
 ## Encantamientos personalizados
+
+En 2.3.0 el catálogo muestra el nombre gris y el nivel en números romanos al principio del lore. El nivel único se omite. Los efectos siguen dependiendo de los datos persistentes del objeto y del motor de reglas. El brillo respeta una preferencia explícita previa.
+
+- Usa `/ie tag enchant blood_pact 2` con una espada y `/ie tag enchant blood_pact 0` para quitarlo. TAB sugiere IDs y niveles.
+- Añade `conflicts: [ember_edge]` dentro de `blood_pact` en custom-enchantments.yml para impedir que se apliquen juntos en cualquier orden.
+- En config.yml, `custom-enchant-display.max-per-item` limita encantamientos del catálogo (0 sin límite). En esa sección puedes cambiar `roman`, `glint` y `enabled`.
+- Tras `/ie rules reload`, usa `/ie tag refresh` con el objeto antiguo en la mano. Los cambios de aspecto no recorren inventarios. Los límites y conflictos se validan en nuevas aplicaciones. Para quitar la presentación antes de apagar el módulo, desactiva la visualización y actualiza los objetos.
 
 1. Activa `modules.custom-enchantments: true` y reinicia. Deja `triggers.enabled: true` para ejecutarlos.
 2. Abre **`/ie edit` → Encantamientos custom → Catálogo de encantamientos**. El menú muestra las opciones compatibles con el material y los encantamientos ya aplicados.
@@ -383,7 +396,7 @@ Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 21**. Con
 mvn clean package
 ```
 
-El JAR se genera en `target/UltimateItemsEditor-2.2.0.jar`.
+El JAR se genera en `target/UltimateItemsEditor-2.3.0.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.

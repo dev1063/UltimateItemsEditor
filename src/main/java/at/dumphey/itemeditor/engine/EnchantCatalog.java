@@ -23,6 +23,10 @@ public final class EnchantCatalog {
     private static final int MAX_LEVEL = 16;
 
     private final TriggerEngine engine;
+    private static final String[] ROMAN = {"", "I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI"};
+    private final Map<String, java.util.Set<String>> conflicts = new LinkedHashMap<>();
+    private int limit;
+    private boolean display, glint, roman;
     private final CatalogMining mining;
     private final CatalogWorkQueue work;
     private final CatalogEffects effects;
@@ -60,6 +64,13 @@ public final class EnchantCatalog {
     }
 
     List<Rule> load() {
+        conflicts.clear();
+        org.bukkit.configuration.Configuration config = engine.plugin().getConfig();
+        String key = "custom-enchant-display.";
+        limit = config.getInt(key + "max-per-item", 0);
+        display = config.getBoolean(key + "enabled", true);
+        glint = config.getBoolean(key + "glint", true);
+        roman = config.getBoolean(key + "roman", true);
         work.loadLimits();
         final File file = new File(engine.plugin().getDataFolder(), RESOURCE);
         final YamlConfiguration yaml = new YamlConfiguration();
@@ -122,6 +133,7 @@ public final class EnchantCatalog {
 
     List<Rule> compile(ConfigurationSection yaml) {
         entries.clear();
+        conflicts.clear();
         final List<Rule> rules = new ArrayList<>();
         final ConfigurationSection catalog = yaml.getConfigurationSection("enchantments");
         if (catalog == null) {
@@ -133,7 +145,7 @@ public final class EnchantCatalog {
             final ParseContext pc = new ParseContext(engine, RESOURCE).child(id);
             try {
                 final Map<String, Object> map = Cfg.map(Cfg.plain(catalog.get(id)));
-                if (!ItemTags.isValidId(id) || map == null) {
+                if (id == null || !ItemTags.isValidId(id) || map == null) {
                     throw pc.error("expected a valid lowercase enchantment ID and a configuration section");
                 }
                 if (map.get("enabled") != null && !Cfg.bool(map.get("enabled"), pc.child("enabled"))) {
@@ -151,6 +163,16 @@ public final class EnchantCatalog {
                     throw pc.child("level-rarities").error("expected a level-to-rarity map");
                 }
                 map.remove("name");
+                java.util.Set<String> blocked = new java.util.HashSet<>();
+                Object values = map.remove("conflicts");
+                if (values != null) {
+                    if (!(values instanceof List)) throw pc.error("conflicts must be a list of IDs");
+                    for (Object value : (List<?>) values) {
+                        String other = String.valueOf(value);
+                        if (!ItemTags.isValidId(other) || id.equals(other)) throw pc.error("invalid conflict: " + other);
+                        blocked.add(other);
+                    }
+                }
                 final Object alternate = map.remove("alternate-trigger");
                 if (levels == null || levels.isEmpty() || levels.size() > MAX_LEVEL) {
                     throw pc.child("levels").error("expected 1 to " + MAX_LEVEL + " consecutive levels");
@@ -191,6 +213,7 @@ public final class EnchantCatalog {
                             .withLevelActions(actions);
                 }
                 entries.put(id, new Entry(id, name, rarity, rarityByLevel, base));
+                conflicts.put(id, blocked);
                 rules.add(base.withLevelActions(actions));
                 if (alternateRule != null) {
                     rules.add(alternateRule);
@@ -262,6 +285,75 @@ public final class EnchantCatalog {
         }
     }
 
+    boolean allows(ItemTagData tags, String id) {
+        if (tags == null) return true;
+        Map<String, Integer> existing = tags.getEnchants();
+        if (limit > 0 && !existing.containsKey(id)
+                && existing.keySet().stream().filter(entries::containsKey).count() >= limit) return false;
+        for (String other : existing.keySet()) {
+            if (conflicts.getOrDefault(id, Collections.emptySet()).contains(other)
+                    || conflicts.getOrDefault(other, Collections.emptySet()).contains(id)) return false;
+        }
+        return true;
+    }
+
+    private org.bukkit.NamespacedKey key(String name) {
+        return new org.bukkit.NamespacedKey(engine.plugin(), name);
+    }
+
+    // Only remove lines previously written by us, once per recorded line.
+    public void detach(ItemMeta meta) {
+        org.bukkit.persistence.PersistentDataContainer data = meta.getPersistentDataContainer();
+        String old = data.get(key("catalog_lines"), org.bukkit.persistence.PersistentDataType.STRING);
+        if (old != null && meta.hasLore()) {
+            List<String> lore = new ArrayList<>(meta.getLore());
+            for (String line : old.split("\n")) {
+                lore.remove(line);
+            }
+            meta.setLore(lore.isEmpty() ? null : lore);
+        }
+        data.remove(key("catalog_lines"));
+    }
+
+    public void render(ItemMeta meta) {
+        detach(meta);
+        List<String> lines = new ArrayList<>();
+        ItemTagData tags = engine.tags().read(meta);
+        if (display && tags != null) {
+            for (Map.Entry<String, Integer> tag : new java.util.TreeMap<>(tags.getEnchants()).entrySet()) {
+                Entry entry = get(tag.getKey());
+                int level = tag.getValue();
+                if (entry == null || level < 1 || level > entry.maxLevel()) continue;
+                String suffix = entry.maxLevel() == 1 ? "" : " " + (roman ? ROMAN[level] : String.valueOf(level));
+                lines.add("§r§7" + entry.name().replace('\n', ' ').replace('\r', ' ') + suffix);
+            }
+        }
+        org.bukkit.persistence.PersistentDataContainer data = meta.getPersistentDataContainer();
+        if (!lines.isEmpty()) {
+            int count = lines.size();
+            if (meta.hasLore()) lines.addAll(meta.getLore());
+            meta.setLore(lines);
+            data.set(key("catalog_lines"), org.bukkit.persistence.PersistentDataType.STRING,
+                    String.join("\n", meta.getLore().subList(0, count)));
+        }
+        org.bukkit.NamespacedKey owned = key("catalog_glint");
+        if (data.has(owned, org.bukkit.persistence.PersistentDataType.BYTE)) {
+            if (meta.hasEnchantmentGlintOverride() && Boolean.TRUE.equals(meta.getEnchantmentGlintOverride())) meta.setEnchantmentGlintOverride(null);
+            data.remove(owned);
+        }
+        if (glint && !lines.isEmpty() && !meta.hasEnchantmentGlintOverride()) {
+            meta.setEnchantmentGlintOverride(true);
+            data.set(owned, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+        }
+    }
+
+    public boolean refresh(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return false;
+        render(meta);
+        return item.setItemMeta(meta);
+    }
+
     public boolean apply(ItemStack item, String id, int level) {
         final Entry entry = get(id);
         if (item == null || level < 0 || (level > 0
@@ -272,7 +364,9 @@ public final class EnchantCatalog {
         if (meta == null) {
             return false;
         }
+        if (id == null || !ItemTags.isValidId(id) || (level > 0 && !allows(engine.tags().read(meta), id))) return false;
         engine.tags().setEnchant(meta, id, level);
+        render(meta);
         return item.setItemMeta(meta);
     }
 }

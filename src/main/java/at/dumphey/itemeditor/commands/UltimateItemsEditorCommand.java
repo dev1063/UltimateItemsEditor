@@ -40,10 +40,10 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         final boolean isPlayer = sender instanceof Player;
         if (!sender.hasPermission(Permissions.WILDCARD)) {
-            Messages.send(sender, "§cNo permission.");
+            sender.sendMessage(lang().prefixed("uie-denied"));
             return true;
         }
-        if (args.length == 0) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("help") || args[0].equals("?")) {
             printHelp(sender);
             return true;
         }
@@ -52,7 +52,14 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
             sender.sendMessage(itemEditor.getStyleService().getLang().prefixed("module-disabled", "%module%", disabled));
             return true;
         }
-        if (isPlayer && args[0].equalsIgnoreCase("edit")) {
+        if (args[0].equalsIgnoreCase("version")) {
+            showVersion(sender);
+        } else if (args[0].equalsIgnoreCase("modules")) {
+            showModules(sender);
+        } else if (!isPlayer && java.util.Arrays.asList("edit","reopen","save","get","manage","tag")
+                .contains(args[0].toLowerCase(java.util.Locale.ROOT))) {
+            sender.sendMessage(lang().prefixed("player-only"));
+        } else if (isPlayer && args[0].equalsIgnoreCase("edit")) {
             handleEdit((Player) sender);
         } else if (isPlayer && args[0].equalsIgnoreCase("reopen")) {
             handleReopen((Player) sender);
@@ -80,6 +87,8 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
             handleDelete(sender, args);
         } else if (args[0].equalsIgnoreCase("give")) {
             handleGive(sender, args);
+        } else {
+            sender.sendMessage(lang().prefixed("uie-unknown"));
         }
         return true;
     }
@@ -228,7 +237,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
     private void handleEdit(Player player) {
         final ItemStack hand = player.getInventory().getItemInMainHand();
         if (hand.getType() == Material.AIR && itemEditor.modules().itemEditor()) {
-            player.sendMessage(Messages.CHAT_PREFIX + "You need to hold an item in your main hand.");
+            player.sendMessage(lang().prefixed("no-item-in-hand"));
             return;
         }
 
@@ -237,6 +246,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(Permissions.WILDCARD)) return java.util.Collections.emptyList();
         if (args.length > 0 && itemEditor.modules().disabledCommand(args[0], args.length > 2 ? args[1] : null) != null) {
             return java.util.Collections.emptyList();
         }
@@ -260,7 +270,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }
         List<String> possibilities = new ArrayList<>();
         if (args.length == 1) {
-            possibilities.add("list");
+            java.util.Collections.addAll(possibilities, "help", "version", "modules", "list");
             possibilities.add("give");
             possibilities.add("delete");
             possibilities.add("template");
@@ -315,48 +325,62 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
                 .collect(Collectors.toList());
     }
 
-    private void printHelp(CommandSender sender) {
-        sender.sendMessage("");
-        sender.sendMessage(
-                " §6§lI§6tem§e§lE§editor §7v" + UltimateItemsEditor.getInstance().getDescription().getVersion());
-        sender.sendMessage("");
-        sendIfPlayer(sender, "  §e/ie manage §8- §fOpen the saved items manager.");
-        if (itemEditor.modules().disabledCommand("template", null) == null) {
-            sendIfPlayer(sender, "  §e/ie template §8- §fApply a template to the item in your hand §7(also: apply, reset, list, inspect, reload).");
-        }
-        sender.sendMessage("  §e/ie language §8- §fShow or change the language of templates and messages.");
-        if (itemEditor.modules().disabledCommand("rules", null) == null) {
-            sender.sendMessage("  §e/ie rules §8- §fTrigger rules: list, info, reload, errors, stats.");
-        }
-        if (itemEditor.modules().disabledCommand("tag", null) == null) {
-            sendIfPlayer(sender, "  §e/ie tag §8- §fGive the item in your hand a custom id or custom enchantment for rules.");
-        }
-        if (itemEditor.modules().disabledCommand("consumable", null) == null) {
-            sender.sendMessage("  §e/ie consumable §8- §fItems that run console commands when clicked and are used up.");
-        }
-        if (itemEditor.modules().disabledCommand("customitem", null) == null) {
-            sender.sendMessage("  §e/ie customitem §8- §fItems with skills: triggers, conditions and actions that belong to the item.");
-        }
-        if (itemEditor.modules().disabledCommand("edit", null) == null) {
-            sendIfPlayer(sender, "  §e/ie edit §8- §fEdit the item you are holding.");
-        }
-        if (itemEditor.modules().disabledCommand("reopen", null) == null) {
-            sendIfPlayer(sender, "  §e/ie reopen §8- §fReopen the editor with the last item.");
-        }
-        sendIfPlayer(sender, "  §e/ie save <item> §8- §fChoose a category and save a copy of the item in your hand.");
-        sender.sendMessage("  §e/ie delete <name> §8- §fDelete an item.");
-        sendIfPlayer(sender, "  §e/ie get <item> §8- §fGive yourself an item.");
-        sendIfPlayer(sender, "  §e/ie give <player> <item> <amount> §8- §fGive an item to a player.");
-        if (sender instanceof Player) {
-            sender.sendMessage("  §e/ie list [plain] §8- §fView a list of all saved items.");
-        } else {
-            sender.sendMessage("  §e/ie list §8- §fView a list of all saved items.");
-        }
+    private at.dumphey.itemeditor.styler.LanguageManager lang() {
+        return itemEditor.getStyleService().getLang();
     }
 
-    private void sendIfPlayer(CommandSender sender, String message) {
-        if (sender instanceof Player) {
-            sender.sendMessage(message);
-        }
+    private void showVersion(CommandSender sender) {
+        sender.sendMessage(lang().prefixed("uie-version", "%version%",
+                UltimateItemsEditor.getInstance().getDescription().getVersion(), "%server%", Bukkit.getBukkitVersion()));
+    }
+
+    private void showModules(CommandSender sender) {
+        at.dumphey.itemeditor.PluginModules m = itemEditor.modules();
+        sender.sendMessage(lang().prefixed("uie-modules"));
+        status(sender, "vanilla", m.vanilla());
+        status(sender, "templates", m.templates());
+        status(sender, "components", m.components());
+        status(sender, "saved-items", m.savedItems());
+        status(sender, "custom-commands", m.customCommands());
+        status(sender, "custom-enchantments", m.customEnchantments());
+        status(sender, "consumables", m.consumables());
+        status(sender, "triggers", m.triggerEngine() && itemEditor.getTriggerEngine().isEnabled());
+        status(sender, "rule-files", m.ruleFiles() && (m.customCommands() || m.customEnchantments())
+                && itemEditor.getTriggerEngine().isEnabled());
+        status(sender, "vanilla-armor-sets", UltimateItemsEditor.getInstance().armorSets() != null);
+        status(sender, "PlaceholderAPI", UltimateItemsEditor.getInstance().isPlaceholderApiEnabled());
+    }
+
+    private void status(CommandSender sender, String id, boolean enabled) {
+        sender.sendMessage((enabled ? "§aON  " : "§cOFF ") + "§f" + id);
+    }
+
+    private void help(CommandSender sender, String command, String sub, String key, boolean playerOnly) {
+        if ((!playerOnly || sender instanceof Player) && itemEditor.modules().disabledCommand(command, sub) == null)
+            sender.sendMessage(lang().msg(key));
+    }
+
+    private void printHelp(CommandSender sender) {
+        showVersion(sender);
+        help(sender, "help", "", "uie-help-0", false);
+        help(sender, "version", "", "uie-help-1", false);
+        help(sender, "modules", "", "uie-help-2", false);
+        help(sender, "edit", "", "uie-help-3", true);
+        help(sender, "reopen", "", "uie-help-4", true);
+        help(sender, "save", "", "uie-help-5", true);
+        help(sender, "manage", "", "uie-help-6", true);
+        help(sender, "get", "", "uie-help-7", true);
+        help(sender, "list", "", "uie-help-8", false);
+        help(sender, "give", "", "uie-help-9", false);
+        help(sender, "delete", "", "uie-help-10", false);
+        help(sender, "template", "", "uie-help-11", false);
+        help(sender, "language", "", "uie-help-12", false);
+        help(sender, "rules", "", "uie-help-13", false);
+        help(sender, "tag", "item", "uie-help-14", true);
+        help(sender, "tag", "enchant", "uie-help-15", true);
+        help(sender, "tag", "refresh", "uie-help-16", true);
+        help(sender, "tag", "info", "uie-help-17", true);
+        help(sender, "customitem", "", "uie-help-18", false);
+        help(sender, "consumable", "", "uie-help-19", false);
     }
 }
