@@ -54,7 +54,9 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
             sender.sendMessage(itemEditor.getStyleService().getLang().prefixed("module-disabled", "%module%", disabled));
             return true;
         }
-        if (args[0].equalsIgnoreCase("backup") || args[0].equalsIgnoreCase("restore")) {
+        if (args[0].equalsIgnoreCase("textures")) {
+            UltimateItemsEditor.getInstance().textures().command(sender, args, true);
+        } else if (args[0].equalsIgnoreCase("backup") || args[0].equalsIgnoreCase("restore")) {
             archive(sender, args);
         } else if (args[0].equalsIgnoreCase("enchant")) {
             giveEnchantSupply(sender, args);
@@ -255,6 +257,8 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         if (!sender.hasPermission(Permissions.WILDCARD)) return java.util.Collections.emptyList();
         if (args.length == 2 && itemEditor.modules().savedItems() && args[0].equalsIgnoreCase("backup"))
             return filterByString(java.util.Arrays.asList("create", "list"), args[1]);
+        if (args.length == 2 && args[0].equalsIgnoreCase("textures") && itemEditor.modules().active("textures"))
+            return filterByString(java.util.List.of("reload", "status", "pack", "off"), args[1]);
         if (args.length >= 2 && args[0].equalsIgnoreCase("enchant") && itemEditor.modules().customEnchantments()) {
             if (args.length == 2) return filterByString(java.util.List.of("book", "powder", "protector"), args[1]);
             if (args.length == 3 && args[1].equalsIgnoreCase("book"))
@@ -291,7 +295,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }
         List<String> possibilities = new ArrayList<>();
         if (args.length == 1) {
-            java.util.Collections.addAll(possibilities, "help", "version", "modules", "list", "backup", "restore", "enchant");
+            java.util.Collections.addAll(possibilities, "help", "version", "modules", "list", "backup", "restore", "enchant", "textures");
             possibilities.add("give");
             possibilities.add("delete");
             possibilities.add("template");

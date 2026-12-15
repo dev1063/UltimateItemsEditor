@@ -2,6 +2,7 @@
 
 Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, crear consumibles y habilidades, y aplicar **100 encantamientos personalizados**. El editor se abre con `/ie edit`. Basado en Item Editor 2 de Dumphey.
 
+- [Modelos y texturas 3D](#modelos-y-texturas-3d)
 - [Primeros cinco minutos](#primeros-cinco-minutos)
 - [Instalación y actualización](#instalación-y-actualización)
 - [Módulos y menús](#módulos-y-menús)
@@ -14,6 +15,38 @@ Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, cre
 - [Archivos y estilos](#archivos-y-estilos)
 - [Solución de problemas](#solución-de-problemas)
 - [Compilación y extensiones](#compilación-y-extensiones)
+
+## Modelos y texturas 3D
+
+Activa `modules.textures: true` y reinicia. El núcleo usa el formato Java de definiciones de ítems introducido en 1.21.4. Está pensado para clientes Java 1.21.4 a 1.21.11. Verifica tu versión concreta con un cliente antes de distribuir el paquete.
+
+1. Abre en Blockbench un proyecto **Java Block/Item**. Exporta el modelo de ítem como `model.json`. Guarda su único atlas PNG como `texture.png`. El exportador del plugin reasigna la referencia del atlas a su propio espacio de nombres.
+2. Guarda estos archivos en `plugins/UltimateItemsEditor/textures/models/martillo/`. Añade un `model-settings.json` como el siguiente.
+3. Ejecuta `/ie textures reload` o espera a que se detecte el cambio. Consulta el resultado con `/ie textures status`.
+4. Sostén un pico de netherita y abre **/ie edit → Texturas y modelos**. Selecciona **martillo**, finaliza la edición y usa `/ie save martillo_3x3`. El modelo queda guardado junto al objeto y se incluye en su copia `.uie`. Copia también la carpeta del modelo al migrar a otro servidor.
+5. Con el paquete disponible, cada jugador puede solicitarlo con `/uiepack` y retirarlo con `/uiepack off`. También puedes habilitar `textures.offer-on-join` para enviar una oferta opcional al entrar.
+
+```json
+{"materials":["NETHERITE_PICKAXE"]}
+```
+
+El catálogo admite herramientas, espadas y una lista acotada de objetos simples como el palo y la esmeralda. Para quitar la selección de un objeto, abre el menú y pulsa **Volver al aspecto base**. El módulo reserva la primera posición de texto de `CustomModelData`, conserva los campos y valores restantes y respeta los modelos ya gestionados por otros plugins. El material original, lore, encantamientos y etiquetas de habilidades se mantienen.
+
+Para animar una textura, monta fotogramas cuadrados en una tira vertical y añade `texture.png.mcmeta` a la carpeta del modelo. Ejemplo para dos fotogramas:
+
+```json
+{"animation":{"frametime":4,"frames":[0,1]}}
+```
+
+El importador admite un atlas PNG, geometría Java de cubos y animación de textura por fotogramas. Usa el archivo Java exportado de Blockbench. Los archivos de proyecto `.bbmodel`, armaduras vestidas, modelos con huesos animados, geometrías Bedrock y paquetes Bedrock requieren otras rutas de renderizado.
+
+### Publicación y recuperación
+
+El ZIP se reconstruye fuera del hilo principal cuando cambian los archivos. Los nombres incorporan el SHA-1 del contenido. Una carpeta con errores se excluye y se detalla en `/ie textures status`. Cuando una selección deja de estar en un paquete válido, su definición usa el modelo vanilla. El cliente que rechaza el paquete también conserva la vista vanilla. Apagar el módulo y reiniciar retira la distribución. El ítem conserva su selección guardada para cuando vuelvas a activarla.
+
+Para distribuir automáticamente, habilita `textures.http.enabled`. El servidor HTTP integrado escucha en loopback por defecto y sirve únicamente los ZIP del módulo. Configura `textures.pack-url-base` con la URL pública que llegue a ese servicio, como `https://pack.ejemplo.com/uie/` si tu proxy elimina el prefijo `/uie/` al reenviar al puerto local 8787. Sin un servicio HTTP accesible por el jugador, el módulo puede generar y comprobar los ZIP en disco. Si sirves los archivos mediante otro alojamiento, publica cada ZIP con su nombre exacto antes de enviarlo al cliente.
+
+El paquete sustituye las definiciones vanilla de los materiales que usa y añade una rama para las selecciones del plugin. Si otro paquete modifica esas mismas definiciones, prevalece el que tenga prioridad en el cliente. Combina las definiciones antes de usar ambos paquetes para el mismo material.
 
 ## Primeros cinco minutos
 
@@ -30,7 +63,7 @@ Ejecuta `/ie language spanish` para seleccionar los mensajes en español. Los te
 ## Instalación y actualización
 
 1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-2.6.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+2. Coloca `UltimateItemsEditor-3.0.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
 El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de
@@ -486,6 +519,8 @@ El permiso administrativo es **`ie.*`**. `/ie`, `/uie` y `/itemeditor` son alias
 
 | Comando | Función |
 | --- | --- |
+| `/ie textures reload`, `/ie textures status` | Regenerar el ZIP o consultar los modelos cargados y rechazados. |
+| `/uiepack [off]` | Solicitar o retirar el paquete opcional. |
 | `/ie help`, `/ie version` | Consultar la ayuda y las versiones del plugin y del servidor. |
 | `/ie modules [ID] [on\|off]` | Revisar módulos efectivos y guardar cambios para el siguiente reinicio. |
 | `/ie backup [create\|list]`, `/ie restore <ID>` | Exportar, listar copias o registrar objetos de un archivo .uie. |
@@ -551,7 +586,7 @@ Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 21**. Con
 mvn clean package
 ```
 
-El JAR se genera en `target/UltimateItemsEditor-2.6.0.jar`.
+El JAR se genera en `target/UltimateItemsEditor-3.0.0.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.
@@ -606,6 +641,7 @@ Las comprobaciones de `checks/` son clases con `main` que se ejecutan por separa
 | `ModuleCheck` | Activación, dependencias y migración de configuración. |
 | `CatalogCheck` | Estructura de catálogo, altas y conservación de cambios al migrar. |
 | `EnchantTokenCheck` | Límites de las tiradas y validación de ajustes de fichas. |
+| `TexturePackCheck` | Modelos 3D, fotogramas, ZIP reproducible y aspecto vanilla ante modelos inválidos. |
 | `ArchiveCheck` | Exportación, lectura, integridad y persistencia de categorías. |
 
 Para cambios en eventos o inventarios, usa además un servidor de pruebas. Para validar la aplicación de fichas prueba una con éxito 100 %, otra con fallo normal y otra con destrucción 100 %. Repite la última con un protector de una carga. Verifica los objetos consumidos, el nivel de experiencia y el resultado al hacer clic normal en el yunque. En almacenamiento, exporta y restaura sobre una instalación que contenga un nombre duplicado y comprueba que el objeto anterior se conserva.

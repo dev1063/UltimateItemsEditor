@@ -13,3 +13,7 @@ commands:
     usage: /ie
     aliases: [ ie, uie, itemeditor ]
     permission: ie.*
+
+  uiepack:
+    description: Optional UltimateItemsEditor resource pack
+    usage: /uiepack [off]

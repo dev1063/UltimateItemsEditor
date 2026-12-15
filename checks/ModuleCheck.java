@@ -60,6 +60,10 @@ public class ModuleCheck {
         check(!migrated.getBoolean("modules.custom-items"));
         check(!migrated.getBoolean("modules.mythicmobs"));
         check(!migrated.getBoolean("modules.triggers"));
+        check(!migrated.getBoolean("modules.textures"));
+        ModuleConfig.set(file,"textures",true);
+        check(new PluginModules(ModuleConfig.read(file),true).active("textures"));
+        check(!new PluginModules(ModuleConfig.read(file),false).active("textures"));
         check(migrated.getBoolean("modules.armor-sets"));
         check(migrated.getInt("triggers.max-rule-errors")==9);
         check(migrated.getInt("saved-item-categories.dimont.order")==25);
@@ -78,7 +82,7 @@ public class ModuleCheck {
         Files.delete(file);
         Files.delete(backup);
         Files.delete(dir);
-        System.out.println("4096 module combinations, migration, backup, validation and 24 switch round trips OK");
+        System.out.println("4096 module combinations, migration, backup, validation and " + ModuleConfig.KEYS.size() + " switch round trips OK");
     }
     static void check(boolean ok) { if (!ok) throw new AssertionError(); }
 }

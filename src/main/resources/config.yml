@@ -1,4 +1,4 @@
-# UltimateItemsEditor 2.6.0 | /ie modules | /ie modules consumables off
+# UltimateItemsEditor 3.0.0 | /ie modules | /ie modules consumables off
 # Usa true o false sin comillas. Guarda y reinicia el servidor para aplicar.
 # /ie rules reload solo recarga las reglas y sus ajustes internos.
 modules:
@@ -32,6 +32,7 @@ modules:
   rule-files: true          # rules/*.yml, requiere custom-commands o custom-enchantments
   mythicmobs: true          # requiere MythicMobs instalado y reglas activas
 
+  textures: false # Modelos Java 3D y texturas animadas
   placeholderapi: true      # requiere PlaceholderAPI instalado
 
 # Updated when applying/removing an enchant or using /ie tag refresh.
@@ -158,3 +159,14 @@ saved-item-categories:
     icon: CHEST
     description: "Llaves, trofeos y coleccionables"
     order: 60
+
+# Modelos y texturas de ítems. Requiere modules.textures y reinicio.
+textures:
+  offer-on-join: false
+  # URL pública del directorio de paquetes con el ZIP disponible. Vacía = no se envía al jugador.
+  pack-url-base: ""
+  http:
+    enabled: false
+    # Servidor local para un proxy inverso. Sirve solo los ZIP generados, nunca el directorio de datos.
+    bind: "127.0.0.1"
+    port: 8787

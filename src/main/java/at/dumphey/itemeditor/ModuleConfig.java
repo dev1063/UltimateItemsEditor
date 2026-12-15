@@ -17,7 +17,7 @@ public final class ModuleConfig {
     static {
         List<String> keys = new ArrayList<>(Arrays.asList("vanilla", "templates", "components",
                 "armor-sets", "saved-items", "consumables", "triggers", "custom-commands",
-                "custom-items", "custom-enchantments", "rule-files", "mythicmobs", "placeholderapi"));
+                "custom-items", "custom-enchantments", "rule-files", "mythicmobs", "placeholderapi", "textures"));
         for (String id : EDITORS) keys.add("editors." + id);
         KEYS = Collections.unmodifiableList(keys);
         LEGACY.put("triggers", "triggers.enabled");
@@ -50,7 +50,7 @@ public final class ModuleConfig {
         for (String key : KEYS) {
             String path = "modules." + key;
             String old = LEGACY.get(key);
-            boolean value = !"armor-sets".equals(key);
+            boolean value = !"armor-sets".equals(key) && !"textures".equals(key);
             if ("consumables".equals(key)) value = cfg.getBoolean("modules.custom-commands", true);
             if (old != null && cfg.contains(old)) {
                 value = cfg.getBoolean(old) && (!"consumables".equals(key) || cfg.getBoolean(path, value));

@@ -6,7 +6,7 @@
 
     <groupId>at.dumphey</groupId>
     <artifactId>UltimateItemsEditor</artifactId>
-    <version>2.6.0</version>
+    <version>3.0.0</version>
     <packaging>jar</packaging>
 
     <name>ItemEditor</name>

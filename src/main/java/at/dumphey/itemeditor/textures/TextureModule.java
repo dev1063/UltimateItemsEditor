@@ -1,0 +1,331 @@
+package at.dumphey.itemeditor.textures;
+
+import at.dumphey.itemeditor.UltimateItemsEditor;
+import at.dumphey.itemeditor.itemeditor.ItemEditor;
+import at.dumphey.itemeditor.itemeditor.modules.home.EditorCategory;
+import at.dumphey.itemeditor.ui.items.ActionUiItem;
+import at.dumphey.itemeditor.utils.ItemBuilder;
+import com.sun.net.httpserver.HttpServer;
+import org.bukkit.Material;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.io.IOException;
+import java.net.*;
+import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public final class TextureModule implements Listener {
+    private final UltimateItemsEditor plugin;
+    private final Path root, models;
+    private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread thread = new Thread(r, "UltimateItemsEditor-Pack");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final AtomicBoolean rebuildQueued = new AtomicBoolean();
+    private final Map<UUID, UUID> offered = new HashMap<>();
+    private final Set<UUID> optedIn = new HashSet<>();
+    private final Set<UUID> loaded = new HashSet<>();
+    private volatile TexturePack.Build active;
+    private volatile TexturePack.Build previous;
+    private volatile boolean closed;
+    private volatile List<String> problems = List.of();
+    private List<String> stamp;
+    private boolean offerOnJoin;
+    private URI publicUrl;
+    private HttpServer server;
+    private ThreadPoolExecutor downloads;
+
+    public TextureModule(UltimateItemsEditor plugin) {
+        this.plugin = plugin;
+        root = plugin.getDataFolder().toPath().resolve("textures");
+        models = root.resolve("models");
+    }
+
+    public void start() {
+        var config = plugin.getConfig();
+        offerOnJoin = config.getBoolean("textures.offer-on-join", false);
+        try {
+            String address = config.getString("textures.pack-url-base", "").trim();
+            if (!address.isEmpty()) {
+                URI url = URI.create(address.endsWith("/") ? address : address + "/");
+                if (!Set.of("http", "https").contains(url.getScheme()) || url.getHost() == null
+                        || url.getUserInfo() != null || url.getRawQuery() != null || url.getRawFragment() != null)
+                    throw new IOException("textures.pack-url-base debe ser una URL HTTP(S) sin parámetros");
+                if (config.getBoolean("textures.http.enabled", false)) startHttp();
+                publicUrl = url;
+            }
+        } catch (IOException | RuntimeException error) {
+            if (server != null) server.stop(0);
+            if (downloads != null) downloads.shutdownNow();
+            plugin.getLogger().warning("Distribución de texturas deshabilitada: " + error.getMessage());
+        }
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        var menu = ItemEditor.INSTANCE.getEditorMenu();
+        menu.registerCategory(new EditorCategory("textures", "Texturas y modelos", "Aspecto del equipo",
+                Material.PAINTING, Material.CYAN_STAINED_GLASS_PANE, 35, null));
+        menu.registerOption("textures", "models", 10, (screen, player) ->
+                new ActionUiItem(screen, player, ItemBuilder.uiItem(Material.PAINTING, "Modelos 3D"),
+                        () -> ItemEditor.INSTANCE.getUiManager().open(player, new TexturePicker(player, this))));
+        worker.scheduleWithFixedDelay(() -> rebuild(false, null), 0, 5, TimeUnit.SECONDS);
+    }
+
+    private void startHttp() throws IOException {
+        var config = plugin.getConfig();
+        String bind = config.getString("textures.http.bind", "127.0.0.1");
+        int port = config.getInt("textures.http.port", 8787);
+        server = HttpServer.create(new InetSocketAddress(InetAddress.getByName(bind), port), 16);
+        downloads = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8), task -> {
+            Thread thread = new Thread(task, "UltimateItemsEditor-Pack-HTTP");
+            thread.setDaemon(true);
+            return thread;
+        }, new ThreadPoolExecutor.CallerRunsPolicy());
+        server.setExecutor(downloads);
+        server.createContext("/", exchange -> {
+            try {
+                String method = exchange.getRequestMethod();
+                if (!method.equals("GET") && !method.equals("HEAD")) {
+                    exchange.sendResponseHeaders(405, -1);
+                    return;
+                }
+                String path = exchange.getRequestURI().getRawPath();
+                TexturePack.Build build = active;
+                if (!matches(build, path)) build = previous;
+                if (!matches(build, path)) {
+                    exchange.sendResponseHeaders(404, -1);
+                    return;
+                }
+                exchange.getResponseHeaders().set("Content-Type", "application/zip");
+                exchange.getResponseHeaders().set("Cache-Control", "public, max-age=31536000, immutable");
+                if (method.equals("HEAD")) {
+                    exchange.getResponseHeaders().set("Content-Length", String.valueOf(build.zip().length));
+                    exchange.sendResponseHeaders(200, -1);
+                } else {
+                    exchange.sendResponseHeaders(200, build.zip().length);
+                    exchange.getResponseBody().write(build.zip());
+                }
+            } finally { exchange.close(); }
+        });
+        server.start();
+    }
+
+    private static boolean matches(TexturePack.Build build, String path) {
+        return build != null && path.equals("/" + filename(build));
+    }
+
+    private static String filename(TexturePack.Build build) { return "uie-" + build.digest() + ".zip"; }
+
+    private List<String> fingerprint() throws IOException {
+        if (Files.isSymbolicLink(root)) throw new IOException("Directorio de texturas inválido");
+        Files.createDirectories(models);
+        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) || !Files.isDirectory(models, LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("Directorio de modelos inválido");
+        List<String> result = new ArrayList<>();
+        try (var stream = Files.list(models)) {
+            for (Path dir : stream.sorted().limit(129).toList()) {
+                if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) continue;
+                result.add(dir.getFileName().toString());
+                for (String name : List.of("model-settings.json", "model.json", "texture.png", "texture.png.mcmeta")) {
+                    try {
+                        var attrs = Files.readAttributes(dir.resolve(name), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                        result.add(name + ":" + attrs.size() + ":" + attrs.lastModifiedTime());
+                    } catch (NoSuchFileException missing) { result.add(name + ":missing"); }
+                }
+            }
+        }
+        return result;
+    }
+
+    private void rebuild(boolean force, CommandSender sender) {
+        if (closed) return;
+        try {
+            List<String> scanned = fingerprint();
+            if (!force && scanned.equals(stamp)) return;
+            TexturePack.Build next = TexturePack.build(models);
+            if (!scanned.equals(fingerprint())) {
+                if (sender != null) tell(sender, "Los archivos siguen cambiando. Se reintentará automáticamente.");
+                return;
+            }
+            List<String> oldProblems = problems;
+            problems = next.rejected();
+            if (!oldProblems.equals(problems)) problems.forEach(plugin.getLogger()::warning);
+            publish(next);
+            stamp = scanned;
+            if (sender != null) tell(sender, "Modelos válidos: " + next.models().size() + ". Rechazados: " + problems.size());
+        } catch (IOException | RuntimeException error) {
+            String message = "No se pudo reconstruir el paquete: " + error.getMessage();
+            if (!problems.equals(List.of(message))) plugin.getLogger().warning(message);
+            problems = List.of(message);
+            if (sender != null) tell(sender, message);
+        }
+    }
+
+    private void publish(TexturePack.Build next) throws IOException {
+        TexturePack.Build current = active;
+        if (current != null && current.digest().equals(next.digest())) return;
+        Path target = root.resolve(filename(next));
+        Path tmp = Files.createTempFile(root, "pack-", ".tmp");
+        try {
+            Files.write(tmp, next.zip());
+            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally { Files.deleteIfExists(tmp); }
+        TexturePack.Build expired = previous;
+        previous = current;
+        active = next;
+        if (expired != null && !expired.digest().equals(next.digest())) {
+            try { Files.deleteIfExists(root.resolve(filename(expired))); }
+            catch (IOException ignored) { plugin.getLogger().fine("No se pudo retirar el ZIP anterior"); }
+        }
+        runMain(() -> {
+            for (Player player : plugin.getServer().getOnlinePlayers())
+                if (optedIn.contains(player.getUniqueId())) offer(player);
+        });
+    }
+
+    private void runMain(Runnable action) {
+        if (closed) return;
+        try { plugin.getServer().getScheduler().runTask(plugin, () -> { if (!closed) action.run(); }); }
+        catch (org.bukkit.plugin.IllegalPluginAccessException ignored) { /* Server stopping. */ }
+    }
+
+    private void tell(CommandSender sender, String line) { runMain(() -> sender.sendMessage(line)); }
+
+    private void offer(Player player) {
+        TexturePack.Build build = active;
+        if (publicUrl == null || build == null || build.models().isEmpty()) {
+            remove(player);
+            return;
+        }
+        UUID id = UUID.nameUUIDFromBytes(build.hash());
+        if (id.equals(offered.get(player.getUniqueId()))) return;
+        remove(player);
+        offered.put(player.getUniqueId(), id);
+        player.addResourcePack(id, publicUrl.resolve(filename(build)).toString(), build.hash().clone(),
+                "Modelos y texturas opcionales de UltimateItemsEditor", false);
+    }
+
+    private void remove(Player player) {
+        UUID id = offered.remove(player.getUniqueId());
+        loaded.remove(player.getUniqueId());
+        if (id != null) player.removeResourcePack(id);
+    }
+
+    @EventHandler public void onJoin(PlayerJoinEvent event) {
+        if (!offerOnJoin) return;
+        optedIn.add(event.getPlayer().getUniqueId());
+        offer(event.getPlayer());
+    }
+
+    @EventHandler public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        optedIn.remove(id);
+        offered.remove(id);
+        loaded.remove(id);
+    }
+
+    @EventHandler public void onStatus(PlayerResourcePackStatusEvent event) {
+        Player player = event.getPlayer();
+        UUID id = offered.get(player.getUniqueId());
+        if (id == null || !id.equals(event.getID())) return;
+        switch (event.getStatus()) {
+            case SUCCESSFULLY_LOADED -> loaded.add(player.getUniqueId());
+            case ACCEPTED, DOWNLOADED -> { }
+            default -> {
+                optedIn.remove(player.getUniqueId());
+                remove(player);
+                player.sendMessage("Paquete de UltimateItemsEditor sin aplicar. Puedes reintentarlo con /uiepack.");
+            }
+        }
+    }
+
+    public void stop() {
+        closed = true;
+        worker.shutdownNow();
+        for (Player player : plugin.getServer().getOnlinePlayers()) remove(player);
+        if (server != null) server.stop(0);
+        if (downloads != null) downloads.shutdownNow();
+    }
+
+    List<TexturePack.Model> compatible(ItemStack item) {
+        TexturePack.Build build = active;
+        if (build == null || item == null) return List.of();
+        String material = item.getType().getKey().getKey();
+        return build.models().stream().filter(model -> model.materials().contains(material)).toList();
+    }
+
+    boolean apply(ItemStack item, String id) {
+        if (compatible(item).stream().noneMatch(model -> model.id().equals(id))) return false;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || meta.hasItemModel()) return false;
+        var data = meta.getCustomModelDataComponent();
+        List<String> strings = new ArrayList<>(data.getStrings());
+        if (!strings.isEmpty() && !strings.get(0).startsWith(TexturePack.PREFIX)) return false;
+        if (strings.isEmpty()) strings.add(TexturePack.PREFIX + id);
+        else strings.set(0, TexturePack.PREFIX + id);
+        data.setStrings(strings);
+        meta.setCustomModelDataComponent(data);
+        return item.setItemMeta(meta);
+    }
+
+    boolean reset(ItemStack item) {
+        if (item == null || item.getType().isAir()) return false;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return false;
+        var data = meta.getCustomModelDataComponent();
+        List<String> strings = new ArrayList<>(data.getStrings());
+        if (strings.isEmpty() || !strings.get(0).startsWith(TexturePack.PREFIX)) return false;
+        if (strings.size() == 1) strings.clear();
+        else strings.set(0, "");
+        data.setStrings(strings);
+        if (strings.isEmpty() && data.getFloats().isEmpty() && data.getFlags().isEmpty() && data.getColors().isEmpty())
+            meta.setCustomModelDataComponent(null);
+        else meta.setCustomModelDataComponent(data);
+        return item.setItemMeta(meta);
+    }
+
+    public void command(CommandSender sender, String[] args, boolean admin) {
+        String sub = args.length == 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+        if ((sub.equals("pack") || sub.equals("off")) && sender instanceof Player player) {
+            if (sub.equals("off")) {
+                optedIn.remove(player.getUniqueId());
+                remove(player);
+                player.sendMessage("Paquete opcional retirado.");
+            } else if (publicUrl == null || active == null || active.models().isEmpty()) {
+                player.sendMessage("Todavía no hay un paquete disponible.");
+            } else {
+                optedIn.add(player.getUniqueId());
+                offer(player);
+            }
+            return;
+        }
+        if (!admin) {
+            sender.sendMessage("/uiepack | /uiepack off");
+            return;
+        }
+        switch (sub) {
+            case "reload" -> {
+                if (!rebuildQueued.compareAndSet(false, true)) return;
+                worker.execute(() -> {
+                    try { rebuild(true, sender); }
+                    finally { rebuildQueued.set(false); }
+                });
+            }
+            case "status" -> {
+                TexturePack.Build build = active;
+                sender.sendMessage(build == null ? "Todavía no hay paquete."
+                        : build.models().size() + " modelos · " + filename(build) + " · " + loaded.size() + " clientes");
+                if (publicUrl == null) sender.sendMessage("Distribución desactivada. Revisa textures.pack-url-base.");
+                problems.stream().limit(10).forEach(sender::sendMessage);
+            }
+            default -> sender.sendMessage("/ie textures reload | status | pack | off");
+        }
+    }
+}

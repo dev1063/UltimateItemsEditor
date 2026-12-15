@@ -20,7 +20,7 @@ public final class PluginModules {
     public PluginModules(Configuration config, boolean modernApi) {
         this.modernApi = modernApi;
         for (String id : ModuleConfig.KEYS) {
-            boolean on = config.getBoolean("modules." + id, !"armor-sets".equals(id));
+            boolean on = config.getBoolean("modules." + id, !"armor-sets".equals(id) && !"textures".equals(id));
             requested.put(id, on);
             if (on && dependency(id) == null) active.add(id);
         }
@@ -38,7 +38,7 @@ public final class PluginModules {
         if ((id.equals("rule-files") || id.equals("mythicmobs")) && !(customCommands() || customEnchantments()))
             return "custom-commands / custom-enchantments";
         if (!modernApi && (id.equals("components") || id.equals("templates") || id.equals("editors.attributes")
-                || id.equals(CUSTOM_ENCHANTMENTS))) return "API moderna";
+                || id.equals(CUSTOM_ENCHANTMENTS) || id.equals("textures"))) return "API moderna";
         return null;
     }
     public boolean templates() { return active("templates"); }
@@ -56,7 +56,7 @@ public final class PluginModules {
         for (String id : ModuleConfig.EDITORS) if (!active("editors." + id)) menu.unregisterOption(id);
     }
     public boolean itemEditor() {
-        return templates() || components() || active("custom-items") || customEnchantments() || consumables()
+        return active("textures") || templates() || components() || active("custom-items") || customEnchantments() || consumables()
                 || ModuleConfig.EDITORS.stream().anyMatch(id -> active("editors." + id));
     }
     public boolean triggerEngine() { return customCommands() || customEnchantments() || consumables(); }
@@ -64,6 +64,8 @@ public final class PluginModules {
     /** Config key of the disabled module that owns a command, or null if available. */
     public String disabledCommand(String command, String subcommand) {
         switch (command.toLowerCase(Locale.ROOT)) {
+            case "textures":
+                return active("textures") ? null : "textures";
             case "enchant":
                 return customEnchantments() ? null : CUSTOM_ENCHANTMENTS;
             case "template":

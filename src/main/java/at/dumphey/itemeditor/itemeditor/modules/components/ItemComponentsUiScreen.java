@@ -80,7 +80,20 @@ public final class ItemComponentsUiScreen extends UiScreen {
                     () -> promptValue("Escribe el ID numérico del modelo, o none.", value -> {
                         final String text = value.trim();
                         final Integer model = "none".equalsIgnoreCase(text) ? null : Integer.valueOf(text);
-                        editMeta(next -> next.setCustomModelData(model));
+                        editMeta(next -> {
+                            final var data = next.getCustomModelDataComponent();
+                            if (model == null) data.setFloats(java.util.List.of());
+                            else {
+                                var floats = new java.util.ArrayList<>(data.getFloats());
+                                if (floats.isEmpty()) floats.add(model.floatValue());
+                                else floats.set(0, model.floatValue());
+                                data.setFloats(floats);
+                            }
+                            if (data.getFloats().isEmpty() && data.getStrings().isEmpty()
+                                    && data.getFlags().isEmpty() && data.getColors().isEmpty())
+                                next.setCustomModelDataComponent(null);
+                            else next.setCustomModelDataComponent(data);
+                        });
                     }));
             if (meta instanceof Damageable && stack.getType().getMaxDurability() > 0) {
                 button(20, Material.ANVIL, "Durabilidad máxima", "Componente de desgaste",

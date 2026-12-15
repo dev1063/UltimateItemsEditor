@@ -25,6 +25,9 @@ public final class UltimateItemsEditor extends JavaPlugin {
 
     private static UltimateItemsEditor instance;
     private PluginModules modules;
+    private at.dumphey.itemeditor.textures.TextureModule textures;
+
+    public at.dumphey.itemeditor.textures.TextureModule textures() { return textures; }
     private ArmorSets armorSets;
     private FileConfiguration categoriesConfig;
     private SavedItemCategories savedItemCategories;
@@ -78,6 +81,16 @@ public final class UltimateItemsEditor extends JavaPlugin {
                     editor.getTriggerEngine().consumables()::createRewardItem, this, ServicePriority.Normal);
         }
 
+        if (modules.active("textures")) {
+            textures = new at.dumphey.itemeditor.textures.TextureModule(this);
+            textures.start();
+        }
+        getCommand("uiepack").setExecutor((sender, command, label, args) -> {
+            if (textures == null) sender.sendMessage("Las texturas están desactivadas.");
+            else textures.command(sender, args.length == 0 ? new String[]{"textures", "pack"}
+                    : new String[]{"textures", args[0]}, false);
+            return true;
+        });
         registerCommands();
         getServer().getPluginManager().registerEvents(new InventoryClickListener(), this);
         if (modules.itemEditor() || modules.savedItems()) {
@@ -121,6 +134,7 @@ public final class UltimateItemsEditor extends JavaPlugin {
         if (modules == null) {
             return;
         }
+        if (textures != null) textures.stop();
         if (armorSets != null) {
             armorSets.stop();
             armorSets = null;
