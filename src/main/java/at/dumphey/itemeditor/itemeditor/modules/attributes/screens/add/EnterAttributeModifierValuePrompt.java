@@ -5,6 +5,7 @@ import at.dumphey.itemeditor.ui.prompts.ChatPrompt;
 import at.dumphey.itemeditor.utils.ItemBuilder;
 import at.dumphey.itemeditor.utils.Messages;
 import at.dumphey.itemeditor.utils.NameUtils;
+import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
@@ -34,16 +35,17 @@ public class EnterAttributeModifierValuePrompt extends ChatPrompt {
     protected void onFulfilled(String input) {
         double val = Double.parseDouble(input);
 
-        modifyItem(item -> ItemBuilder.of(item).withAttribute(attribute, new AttributeModifier(UUID.randomUUID(), attribute.name(), val, operation, equipmentSlot.getGroup())).build());
-        Messages.send(player, "Added attribute §o" + NameUtils.enumToFriendlyName(attribute) + "§f for slot §o" + NameUtils.enumToFriendlyName(equipmentSlot) + "§f with value §o" + val + " §fand operation §o" + NameUtils.enumToFriendlyName(operation) + "§f.");
+        NamespacedKey key = new NamespacedKey("ultimateitemseditor", "attribute/" + UUID.randomUUID());
+        AttributeModifier modifier = new AttributeModifier(key, val, operation, equipmentSlot.getGroup());
+        modifyItem(item -> ItemBuilder.of(item).withAttribute(attribute, modifier).build());
+        Messages.send(player, "Added attribute §o" + NameUtils.enumToFriendlyName(attribute.getKey().getKey()) + "§f for slot §o" + NameUtils.enumToFriendlyName(equipmentSlot) + "§f with value §o" + val + " §fand operation §o" + NameUtils.enumToFriendlyName(operation) + "§f.");
         open(new ManageAttributesUiScreen(player));
     }
 
     @Override
     protected boolean validateInput(String input) {
         try {
-            double val = Double.parseDouble(input);
-            return true;
+            return Double.isFinite(Double.parseDouble(input));
         } catch (NumberFormatException ex) {
             return false;
         }

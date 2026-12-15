@@ -18,7 +18,7 @@ Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, cre
 
 ## Modelos y texturas 3D
 
-Activa `modules.textures: true` y reinicia. El núcleo usa el formato Java de definiciones de ítems introducido en 1.21.4. Está pensado para clientes Java 1.21.4 a 1.21.11. Verifica tu versión concreta con un cliente antes de distribuir el paquete.
+Activa `modules.textures: true` y reinicia. El núcleo usa el formato Java de definiciones de ítems introducido en 1.21.4. En esta edición el paquete declara los formatos 84.0 a 104.0 para clientes Java 26.1 a 26.4. Verifica tu versión concreta con un cliente antes de distribuir el paquete.
 
 1. Abre en Blockbench un proyecto **Java Block/Item**. Exporta el modelo de ítem como `model.json`. Guarda su único atlas PNG como `texture.png`. El exportador del plugin reasigna la referencia del atlas a su propio espacio de nombres.
 2. Guarda estos archivos en `plugins/UltimateItemsEditor/textures/models/martillo/`. Añade un `model-settings.json` como el siguiente.
@@ -74,14 +74,20 @@ Ejecuta `/ie language spanish` para seleccionar los mensajes en español. Los te
 
 ## Instalación y actualización
 
-1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-3.0.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+1. Usa **Java 25** y Paper 26.x.
+2. Coloca `UltimateItemsEditor-3.0.0-paper26.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
-El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de
-encantamientos custom, los componentes, los conjuntos, los atributos avanzados y las plantillas. Esta ruta
-base está pensada para las ramas 1.18 y 1.19. La compilación contra 1.21.4 no certifica todas las revisiones
-de Minecraft ni la rama 26.x.
+Esta edición se compila contra la API de Paper 26.1.2 y tiene como objetivo la serie 26.1 a 26.4. En este repositorio se verificó la compilación local con la API 26.1.2 y Java 25. Consulta el resultado de la matriz de compilación en GitHub Actions antes de desplegar en 26.2, 26.3 o 26.4. Paper publica las compilaciones de 26.4 como experimentales. La comprobación de compilación no sustituye una prueba con un servidor y un cliente reales.
+
+| Serie de Minecraft | Formato de recursos |
+| --- | --- |
+| 26.1 | 84.0 |
+| 26.2 | 88.0 |
+| 26.3 | 97.1 |
+| 26.4 | 104.0 |
+
+Si usas texturas, regenera el ZIP con `/ie textures reload` y ofrece el nuevo paquete. Conserva `plugins/UltimateItemsEditor/` al cambiar el JAR. Para 1.21, utiliza la edición de la rama `texturas-3.0`.
 
 **PlaceholderAPI** es opcional. Si está instalado, el editor puede resolver sus placeholders en nombres y lore.
 
@@ -592,13 +598,13 @@ Las plantillas pueden conservar el lore original según `keep-item-lore`. Volver
 
 ## Compilación y extensiones
 
-Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 21**. Con Maven 3.9, ejecuta:
+Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 25**. Con Maven 3.9, ejecuta:
 
 ```sh
 mvn clean package
 ```
 
-El JAR se genera en `target/UltimateItemsEditor-3.0.0.jar`.
+El JAR se genera en `target/UltimateItemsEditor-3.0.0-paper26.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.
@@ -644,7 +650,7 @@ Para extender el motor de reglas desde Java, espera a que el plugin esté habili
 
 ### Comprobar cambios antes de publicar
 
-El POM genera bytecode compatible con Java 17 y compila contra Spigot API 1.21.4. Usa JDK 21 para compilar contra esa API y probar esa versión de Minecraft. Spigot API y PlaceholderAPI se resuelven como dependencias provistas por el servidor o por el plugin instalado.
+El POM compila con Java 25 y usa Paper API 26.1.2 como base reproducible. Paper API y PlaceholderAPI tienen alcance provided. La matriz de GitHub Actions cambia paper.api.version para compilar con cada serie y ejecuta las comprobaciones del repositorio.
 
 Las comprobaciones de `checks/` son clases con `main` que se ejecutan por separado. Desde la raíz del repositorio, añade `target/classes` y las dependencias de Maven al classpath al compilarlas y ejecutarlas. El empaquetado Maven por sí solo no ejecuta esas clases.
 

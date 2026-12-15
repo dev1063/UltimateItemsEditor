@@ -3,11 +3,11 @@ package at.dumphey.itemeditor.itemeditor.modules.attributes.screens.add;
 import at.dumphey.itemeditor.itemeditor.modules.attributes.screens.manage.ManageAttributesUiScreen;
 import at.dumphey.itemeditor.ui.items.BackUiItem;
 import at.dumphey.itemeditor.ui.template.UiScreen;
-import at.dumphey.itemeditor.utils.UiUtils;
+import org.bukkit.Registry;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
 
-import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 public class AddAttributeChooseTypeUiScreen extends UiScreen {
@@ -16,7 +16,7 @@ public class AddAttributeChooseTypeUiScreen extends UiScreen {
     }
 
     private List<Attribute> getAttributes() {
-        return UiUtils.sortedByEnumName(Arrays.asList(Attribute.values()));
+        return Registry.ATTRIBUTE.stream().sorted(Comparator.comparing(Attribute::getKey)).toList();
     }
 
     @Override

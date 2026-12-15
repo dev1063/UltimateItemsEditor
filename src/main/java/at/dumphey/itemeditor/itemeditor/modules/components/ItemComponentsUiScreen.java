@@ -7,6 +7,8 @@ import at.dumphey.itemeditor.ui.items.ActionUiItem;
 import at.dumphey.itemeditor.ui.prompts.ChatPrompt;
 import at.dumphey.itemeditor.ui.template.UiScreen;
 import at.dumphey.itemeditor.utils.ItemBuilder;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Consumable;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -21,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
-/** Native 1.21.4 item metadata, exposed only when its Bukkit API is available. */
+/** Native item components for Paper 26.x. */
 public final class ItemComponentsUiScreen extends UiScreen {
     public ItemComponentsUiScreen(Player player) {
         super(player, 36, "Componentes del ítem");
@@ -41,12 +43,17 @@ public final class ItemComponentsUiScreen extends UiScreen {
                         final float saturation = Float.parseFloat(parts[1]);
                         if (nutrition < 0 || nutrition > 20 || !Float.isFinite(saturation)
                                 || saturation < 0 || saturation > 20) throw new IllegalArgumentException();
-                        editMeta(next -> {
+                        modifyItem(item -> {
+                            final ItemMeta next = item.getItemMeta();
                             final FoodComponent food = next.getFood();
                             food.setNutrition(nutrition);
                             food.setSaturation(saturation);
                             next.setFood(food);
-                            if (!next.hasConsumable()) next.setConsumable(next.getConsumable());
+                            item.setItemMeta(next);
+                            if (!item.hasData(DataComponentTypes.CONSUMABLE)) {
+                                item.setData(DataComponentTypes.CONSUMABLE, Consumable.consumable());
+                            }
+                            return item;
                         });
                     }));
             button(12, Material.IRON_PICKAXE, "Herramienta", "Velocidad base y desgaste por bloque", () -> promptValue(

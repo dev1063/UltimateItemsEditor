@@ -3,7 +3,6 @@ package at.dumphey.itemeditor.utils;
 import org.bukkit.Color;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.PotionMeta;
-import org.bukkit.potion.PotionData;
 import org.bukkit.potion.PotionEffect;
 
 import java.util.function.Consumer;
@@ -26,10 +25,6 @@ public class PotionBuilder {
 
     public PotionBuilder withColor(Color color) {
         return editMeta(meta -> meta.setColor(color));
-    }
-
-    public PotionBuilder withBaseData(PotionData data) {
-        return editMeta(meta -> meta.setBasePotionData(data));
     }
 
     private PotionBuilder editMeta(Consumer<PotionMeta> meta) {

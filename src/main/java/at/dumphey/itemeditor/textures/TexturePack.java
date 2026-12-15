@@ -79,8 +79,8 @@ final class TexturePack {
             files.put("assets/minecraft/items/" + material + ".json", json(definition));
         }
         files.put("pack.mcmeta", """
-                {"pack":{"description":"UltimateItemsEditor models","pack_format":46,
-                "supported_formats":[46,75],"min_format":[46,0],"max_format":[75,0]}}
+                {"pack":{"description":"UltimateItemsEditor models for Paper 26.x",
+                "min_format":[84,0],"max_format":[104,0]}}
                 """.getBytes(StandardCharsets.UTF_8));
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
@@ -153,7 +153,7 @@ final class TexturePack {
                     vector(rotation.getAsJsonArray("origin"), 3, -16, 32);
                     if (!Set.of("x", "y", "z").contains(rotation.get("axis").getAsString())
                             || !Set.of(-45d,-22.5d,0d,22.5d,45d).contains(rotation.get("angle").getAsDouble()))
-                        throw new IOException("Use Java 1.21.4 cube rotations");
+                        throw new IOException("Use standard Java block/item cube rotations");
                 }
             }
         }

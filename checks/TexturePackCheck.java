@@ -29,7 +29,9 @@ public final class TexturePackCheck {
             check(first.digest().equals(TexturePack.build(root).digest()));
             var entries = unzip(first.zip());
             var pack = JsonParser.parseString(entries.get("pack.mcmeta")).getAsJsonObject().getAsJsonObject("pack");
-            check(pack.get("pack_format").getAsInt() == 46);
+            check(pack.getAsJsonArray("min_format").toString().equals("[84,0]"));
+            check(pack.getAsJsonArray("max_format").toString().equals("[104,0]"));
+            check(!pack.has("supported_formats"));
             var definition = JsonParser.parseString(entries.get("assets/minecraft/items/netherite_pickaxe.json"))
                     .getAsJsonObject().getAsJsonObject("model");
             check(definition.getAsJsonObject("fallback").get("model").getAsString().equals("minecraft:item/netherite_pickaxe"));

@@ -17,7 +17,9 @@ public class VersionUtils {
             Class.forName("org.bukkit.inventory.view.AnvilView", false, ItemMeta.class.getClassLoader());
             Attribute.class.getField("MAX_HEALTH");
             ItemMeta.class.getMethod("setEnchantmentGlintOverride", Boolean.class);
-            ItemMeta.class.getMethod("getConsumable");
+            ItemMeta.class.getMethod("getCustomModelDataComponent");
+            org.bukkit.inventory.ItemStack.class.getMethod("hasData",
+                    io.papermc.paper.datacomponent.DataComponentType.class);
             org.bukkit.Registry.class.getField("ATTRIBUTE");
             return true;
         } catch (ReflectiveOperationException | LinkageError ex) {

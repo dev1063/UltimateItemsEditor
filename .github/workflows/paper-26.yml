@@ -1,0 +1,47 @@
+name: Paper 26 API
+on:
+  push:
+    branches: [paper-26]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - series: '26.1.2'
+            api: '26.1.2.build.72-stable'
+          - series: '26.2'
+            api: '[26.2.build,26.2.1)'
+          - series: '26.3'
+            api: '[26.3.build,26.3.1)'
+          - series: '26.4'
+            api: '[26.4.build,26.4.1)'
+    name: Paper ${{ matrix.series }}
+    env:
+      PAPER_API_VERSION: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Compile against Paper API
+        run: mvn --batch-mode "-Dpaper.api.version=$PAPER_API_VERSION" clean package dependency:build-classpath -Dmdep.outputFile=target/dependencies.txt
+      - name: Run repository checks
+        run: |
+          deps="$(cat target/dependencies.txt)"
+          javac --release 25 -encoding UTF-8 -cp "target/classes:$deps" -d target/checks checks/*.java
+          cp="target/checks:target/classes:$deps"
+          java -cp "$cp" ModuleCheck
+          java -cp "$cp" at.dumphey.itemeditor.engine.CatalogCheck
+          java -cp "$cp" at.dumphey.itemeditor.engine.EnchantTokenCheck
+          java -cp "$cp" at.dumphey.itemeditor.itemeditor.storage.ArchiveCheck
+          java -cp "$cp" at.dumphey.itemeditor.textures.TexturePackCheck
+
