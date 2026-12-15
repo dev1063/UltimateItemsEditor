@@ -34,7 +34,10 @@ public final class EnchantHelpScreen extends UiScreen {
                         ItemBuilder.uiItem(group.icon, group.title, "Ver encantamientos y equipo compatible"),
                         () -> open(new EnchantHelpScreen(player, catalog, group))));
             }
-            setItem(53, new ActionUiItem(this, player, ItemBuilder.uiItem(Material.ARROW, "Cerrar"), player::closeInventory));
+            setItem(53, new ActionUiItem(this, player, ItemBuilder.uiItem(Material.ARROW, "Cerrar"), () ->
+                    org.bukkit.Bukkit.getScheduler().runTask(at.dumphey.itemeditor.UltimateItemsEditor.getInstance(), () -> {
+                        if (isInventory(player.getOpenInventory().getTopInventory())) player.closeInventory();
+                    })));
             fillEmptyWithFiller();
             return;
         }

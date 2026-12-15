@@ -64,7 +64,7 @@ Ejemplo de `texture.png.mcmeta` para dos fotogramas:
 {"animation":{"frametime":4,"frames":[0,1]}}
 ```
 
-El importador admite un atlas PNG, geometría Java de cubos y animación de textura por fotogramas. Usa el archivo Java exportado de Blockbench. Los archivos de proyecto `.bbmodel`, armaduras vestidas, modelos con huesos animados, geometrías Bedrock y paquetes Bedrock requieren otras rutas de renderizado.
+El formato de carpeta de versiones anteriores sigue admitiendo un atlas PNG, un modelo Java exportado y animación de textura por fotogramas. Para la importación directa usa las instrucciones de arriba.
 
 ### Publicación y recuperación
 
@@ -221,7 +221,7 @@ El [catálogo configurable](src/main/resources/custom-enchantments.yml) define l
 | **Enfoque minero** | `miner_focus` | Poco común | 3 | El pico da prisa al romper bloques. |
 | **Fortuna de la experiencia** | `fortune_xp` | Raro | 3 | Multiplica la XP obtenida al minar o matar. |
 | **Pacto del nigromante** | `necromancer` | Épico | 1 | Puede invocar un esqueleto o zombi contra una criatura atacante. |
-| **Quebramontañas** | `tunneler` | Épico | 4 | Excava planos de 3×3 a 6×6 con pico o pala. |
+| **Quebramontañas** | `tunneler` | Épico | 4 | Excava planos de 3×3 a 6×6 y recoge menas y bloques compatibles con la herramienta. |
 | **Pulso de la veta** | `veinminer` | Épico | 4 | Extrae menas conectadas del mismo mineral con un pico. |
 | **Lluvia de filos** | `multishot` | Legendario | 4 | Añade flechas no recuperables al usar arco, ballesta o tridente. |
 | **Centinelas de acero** | `steel_guardians` | Legendario | 1 | Puede invocar un gólem contra una criatura atacante. |
@@ -242,7 +242,7 @@ El [catálogo configurable](src/main/resources/custom-enchantments.yml) define l
 | **Veredicto del Trueno** | `thunderblade` | Raro | 3 | Puede mostrar un rayo y añadir daño al golpe de espada. |
 | **Cisma del Caos** | `disorder` | Épico | 1 | Puede desordenar la barra rápida del rival. |
 | **Ladrón de Corazas** | `disarmer` | Legendario | 1 | Puede mover una pieza de armadura del rival a su inventario si tiene espacio. |
-| **Forja del Sol** | `autocook` | Raro | 1 | Puede fundir los drops compatibles con recetas de horno. |
+| **Forja del Sol** | `autocook` | Raro | 1 | Funde drops con receta de horno y respeta Toque de Seda. |
 | **Acero de la Marchitez** | `venom_blade` | Épico | 3 | Puede aplicar Wither con golpes de espada. |
 | **Arco de la Marchitez** | `venom_bow` | Épico | 1 | Da a la flecha una posibilidad de aplicar Wither. |
 | **Forja Demoníaca** | `demon_reforged` | Épico | 3 | Puede reparar la espada al matar a otro jugador. |
