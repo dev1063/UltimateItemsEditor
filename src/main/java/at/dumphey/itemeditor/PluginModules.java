@@ -64,6 +64,8 @@ public final class PluginModules {
     /** Config key of the disabled module that owns a command, or null if available. */
     public String disabledCommand(String command, String subcommand) {
         switch (command.toLowerCase(Locale.ROOT)) {
+            case "enchant":
+                return customEnchantments() ? null : CUSTOM_ENCHANTMENTS;
             case "template":
                 return templates() ? null : (vanilla() ? "templates" : VANILLA);
             case "backup": case "restore": case "save": case "get": case "manage": case "give": case "delete": case "list":

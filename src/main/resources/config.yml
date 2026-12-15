@@ -1,4 +1,4 @@
-# UltimateItemsEditor 2.5.0 | /ie modules | /ie modules consumables off
+# UltimateItemsEditor 2.6.0 | /ie modules | /ie modules consumables off
 # Usa true o false sin comillas. Guarda y reinicia el servidor para aplicar.
 # /ie rules reload solo recarga las reglas y sus ajustes internos.
 modules:
@@ -37,6 +37,7 @@ modules:
 # Updated when applying/removing an enchant or using /ie tag refresh.
 custom-enchant-display:
   enabled: true
+  rarity-colors: true
   glint: true
   roman: true
   # 0 = unlimited. Existing levels can still be changed or removed.
@@ -75,6 +76,15 @@ triggers:
 # Optional ways to obtain catalog enchantments through native Minecraft interfaces.
 # Requires modules.custom-enchantments and modules.triggers. Reload with /ie rules reload.
 custom-enchant-acquisition:
+  token-material: ENCHANTED_BOOK
+  hands:
+    enabled: true
+  powder:
+    material: GLOWSTONE_DUST
+    points: 10
+  protector:
+    material: PAPER
+    uses: 1
   table:
     enabled: false
     # Chance per successful vanilla enchant. Higher table offers allow higher custom levels.
@@ -88,12 +98,14 @@ custom-enchant-acquisition:
     rarity-weights: {common: 45, uncommon: 27, rare: 15, epic: 7, legendary: 2}
   inventory:
     enabled: true
+    right-click: true
+    left-click: false
     success-percent: 70
     destruction-percent: 30
     # enchantment consumes the book only; item consumes the book and destroys the target.
     destruction-mode: enchantment
   anvil:
-    # Turn off to require the inventory application odds for all catalog books.
+    # One token and the level cost are spent per attempt.
     enabled: true
     # Book application: this base cost + (book level - 1) + prior work penalty.
     base-level-cost: 3

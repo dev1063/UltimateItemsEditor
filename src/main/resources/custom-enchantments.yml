@@ -8,6 +8,7 @@ catalog-version: 5
 enchantments:
   blood_pact:
     name: "Pacto de sangre"
+    description: "Cura al golpear cuerpo a cuerpo con una espada."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: ATTACK
@@ -24,6 +25,7 @@ enchantments:
 
   ember_edge:
     name: "Filo de brasas"
+    description: "Incendia al objetivo con golpes de espada."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: ATTACK
@@ -40,6 +42,7 @@ enchantments:
 
   iron_ward:
     name: "Guardia férrea"
+    description: "El peto reduce el daño recibido en combate."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: DEFEND
@@ -55,6 +58,7 @@ enchantments:
 
   swiftstep:
     name: "Paso veloz"
+    description: "Las botas dan velocidad al esprintar."
     rarity: rare
     level-rarities: {'2': epic}
     trigger: PERIODIC
@@ -69,6 +73,7 @@ enchantments:
 
   miner_focus:
     name: "Enfoque minero"
+    description: "El pico da prisa al romper bloques."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: BLOCK_BREAK
@@ -82,6 +87,7 @@ enchantments:
 
   fortune_xp:
     name: "Fortuna de la experiencia"
+    description: "Multiplica la XP obtenida al minar o matar."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: BLOCK_BREAK
@@ -95,6 +101,7 @@ enchantments:
 
   necromancer:
     name: "Pacto del nigromante"
+    description: "Puede invocar un esqueleto o zombi contra una criatura atacante."
     rarity: epic
     trigger: DEFEND
     slots: chest
@@ -106,6 +113,7 @@ enchantments:
 
   tunneler:
     name: "Quebramontañas"
+    description: "Excava planos de 3×3 a 6×6 con pico o pala."
     rarity: epic
     level-rarities: {'2': legendary, '3': legendary, '4': legendary}
     trigger: BLOCK_BREAK
@@ -119,6 +127,7 @@ enchantments:
 
   veinminer:
     name: "Pulso de la veta"
+    description: "Extrae menas conectadas del mismo mineral con un pico."
     rarity: epic
     level-rarities: {'2': legendary, '3': legendary, '4': legendary}
     trigger: BLOCK_BREAK
@@ -132,6 +141,7 @@ enchantments:
 
   multishot:
     name: "Lluvia de filos"
+    description: "Añade flechas no recuperables al usar arco, ballesta o tridente."
     rarity: legendary
     level-rarities: {'2': legendary, '3': legendary, '4': legendary}
     trigger: SHOOT_BOW
@@ -147,6 +157,7 @@ enchantments:
 
   steel_guardians:
     name: "Centinelas de acero"
+    description: "Puede invocar un gólem contra una criatura atacante."
     rarity: legendary
     trigger: DEFEND
     slots: chest
@@ -158,6 +169,7 @@ enchantments:
 
   end_arrow:
     name: "Flecha del vacío"
+    description: "Teletransporta a un lugar seguro cerca del impacto de la flecha."
     rarity: epic
     trigger: SHOOT_BOW
     slots: hands
@@ -168,6 +180,7 @@ enchantments:
 
   hare:
     name: "Salto del cometa"
+    description: "Las botas dan Salto I–III."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: PERIODIC
@@ -181,6 +194,7 @@ enchantments:
 
   magma_step:
     name: "Senda de la caldera"
+    description: "Solidifica temporalmente lava expuesta y magma bajo las botas."
     rarity: epic
     level-rarities: {'2': legendary}
     trigger: PERIODIC
@@ -193,6 +207,7 @@ enchantments:
 
   glass_shatter:
     name: "Quebracristales"
+    description: "Rompe al instante cristal y paneles con un pico."
     rarity: common
     trigger: BLOCK_DAMAGE
     slots: hand
@@ -202,6 +217,7 @@ enchantments:
 
   tree_feller:
     name: "Titán del bosque"
+    description: "Tala troncos conectados del mismo tipo con un hacha."
     rarity: epic
     level-rarities: {'2': legendary, '3': legendary, '4': legendary}
     trigger: BLOCK_BREAK
@@ -215,6 +231,7 @@ enchantments:
 
   auto_collect:
     name: "Imán del saqueador"
+    description: "Envía los drops al inventario y deja el sobrante en el suelo."
     rarity: rare
     trigger: BLOCK_BREAK
     slots: hand
@@ -224,6 +241,7 @@ enchantments:
 
   blast_arrow:
     name: "Flecha Cataclismo"
+    description: "Explota al impactar y daña a entidades cercanas."
     rarity: epic
     trigger: SHOOT_BOW
     slots: hands
@@ -234,6 +252,7 @@ enchantments:
 
   toxic_hook:
     name: "Anzuelo de Hidra"
+    description: "Envenena al jugador enganchado con la caña."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: FISH_HOOK
@@ -249,6 +268,7 @@ enchantments:
 
   ember_hook:
     name: "Anzuelo del Averno"
+    description: "Incendia al jugador enganchado con la caña."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: FISH_HOOK
@@ -264,6 +284,7 @@ enchantments:
 
   poison_arrow:
     name: "Aguijón Esmeralda"
+    description: "Envenena al objetivo al impactar."
     rarity: uncommon
     trigger: SHOOT_BOW
     slots: hands
@@ -274,6 +295,7 @@ enchantments:
 
   viper:
     name: "Colmillo de Víbora"
+    description: "Puede envenenar con golpes de espada."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: ATTACK
@@ -292,6 +314,7 @@ enchantments:
 
   frostblade:
     name: "Filo del Invierno Eterno"
+    description: "Puede congelar y ralentizar con golpes de espada."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: ATTACK
@@ -310,6 +333,7 @@ enchantments:
 
   blindblade:
     name: "Corte del Eclipse"
+    description: "Puede cegar con golpes de espada."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: ATTACK
@@ -328,6 +352,7 @@ enchantments:
 
   blind_arrow:
     name: "Proyectil del Ocaso"
+    description: "Da a la flecha una posibilidad de cegar al impactar."
     rarity: uncommon
     trigger: SHOOT_BOW
     slots: hands
@@ -340,6 +365,7 @@ enchantments:
 
   thunderblade:
     name: "Veredicto del Trueno"
+    description: "Puede mostrar un rayo y añadir daño al golpe de espada."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: ATTACK
@@ -358,6 +384,7 @@ enchantments:
 
   disorder:
     name: "Cisma del Caos"
+    description: "Puede desordenar la barra rápida del rival."
     rarity: epic
     trigger: ATTACK
     slots: hand
@@ -374,6 +401,7 @@ enchantments:
 
   disarmer:
     name: "Ladrón de Corazas"
+    description: "Puede mover una pieza de armadura del rival a su inventario si tiene espacio."
     rarity: legendary
     trigger: ATTACK
     slots: hand
@@ -390,6 +418,7 @@ enchantments:
 
   autocook:
     name: "Forja del Sol"
+    description: "Puede fundir los drops compatibles con recetas de horno."
     rarity: rare
     trigger: BLOCK_BREAK
     slots: hand
@@ -401,6 +430,7 @@ enchantments:
 
   venom_blade:
     name: "Acero de la Marchitez"
+    description: "Puede aplicar Wither con golpes de espada."
     rarity: epic
     level-rarities: {'2': legendary, '3': legendary}
     trigger: ATTACK
@@ -419,6 +449,7 @@ enchantments:
 
   venom_bow:
     name: "Arco de la Marchitez"
+    description: "Da a la flecha una posibilidad de aplicar Wither."
     rarity: epic
     trigger: SHOOT_BOW
     slots: hands
@@ -431,6 +462,7 @@ enchantments:
 
   demon_reforged:
     name: "Forja Demoníaca"
+    description: "Puede reparar la espada al matar a otro jugador."
     rarity: epic
     level-rarities: {'2': legendary, '3': legendary}
     trigger: KILL
@@ -446,6 +478,7 @@ enchantments:
 
   ultimate_life:
     name: "Último Latido"
+    description: "Puede reparar el equipo al recibir daño de durabilidad que lo rompería."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: ITEM_WEAR
@@ -460,6 +493,7 @@ enchantments:
 
   binding:
     name: "Tributo al Vacío"
+    description: "Puede hacer desaparecer el ítem equipado al morir."
     rarity: common
     trigger: DEATH
     slots: any
@@ -471,6 +505,7 @@ enchantments:
 
   beheading:
     name: "Segador de Coronas"
+    description: "Puede soltar la cabeza de un enemigo compatible al matarlo."
     rarity: rare
     trigger: KILL
     slots: hand
@@ -482,6 +517,7 @@ enchantments:
 
   berserker:
     name: "Furia del Titán"
+    description: "Puede otorgar fuerza al golpear a un jugador con un hacha."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: ATTACK
@@ -501,6 +537,7 @@ enchantments:
 
   aegis:
     name: "Égida del Viento"
+    description: "Puede otorgar velocidad al sufrir daño por caída."
     rarity: common
     level-rarities: {'2': uncommon, '3': rare}
     trigger: INJURY
@@ -517,6 +554,7 @@ enchantments:
 
   mob_pull:
     name: "Gravedad del Abismo"
+    description: "Atrae hacia ti a la criatura golpeada."
     rarity: common
     level-rarities: {'2': uncommon, '3': rare}
     trigger: ATTACK
@@ -534,6 +572,7 @@ enchantments:
 
   mob_nova:
     name: "Nova de Cacería"
+    description: "Daña a criaturas cercanas en un radio que sube con el nivel."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: ATTACK
@@ -551,6 +590,7 @@ enchantments:
 
   sword_ward:
     name: "Escudo de Adamantio"
+    description: "Reduce el daño de espadas enemigas un 2 % por nivel."
     rarity: epic
     level-rarities: {'2': legendary, '3': legendary, '4': legendary}
     trigger: DEFEND
@@ -566,6 +606,7 @@ enchantments:
 
   arrow_dodge:
     name: "Paso Fantasma"
+    description: "Puede evitar el daño de una flecha enemiga."
     rarity: epic
     trigger: INJURY
     slots: armor
@@ -579,6 +620,7 @@ enchantments:
 
   weapon_sacrifice:
     name: "Pacto de la Mella"
+    description: "Repara la espada dañada a cambio de reducir el daño del golpe."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: ATTACK
@@ -595,6 +637,7 @@ enchantments:
 
   bleed:
     name: "Marca Carmesí"
+    description: "Puede causar sangrado mediante tres pulsos de daño."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: ATTACK
@@ -613,6 +656,7 @@ enchantments:
 
   carrot_planter:
     name: "Siembra de la Aurora"
+    description: "Planta zanahorias en 3×3 con un azadón y clic derecho al agacharse."
     rarity: common
     trigger: INTERACT
     slots: hands
@@ -626,6 +670,7 @@ enchantments:
 
   damage_guard:
     name: "Piel del Coloso"
+    description: "Puede reducir el daño recibido."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: INJURY
@@ -641,6 +686,7 @@ enchantments:
 
   player_nova:
     name: "Ruina del Duelo"
+    description: "Daña a jugadores cercanos en un radio que sube con el nivel."
     rarity: epic
     level-rarities: {'2': legendary, '3': legendary}
     trigger: ATTACK
@@ -659,6 +705,7 @@ enchantments:
 
   nausea:
     name: "Vértigo del Vacío"
+    description: "Puede aplicar náuseas a un jugador golpeado."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: ATTACK
@@ -678,6 +725,7 @@ enchantments:
 
   air_launch:
     name: "Cólera del Vendaval"
+    description: "Puede lanzar a un atacante al aire."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: DEFEND
@@ -695,6 +743,7 @@ enchantments:
 
   ender_slayer:
     name: "Perdición del End"
+    description: "Aumenta el daño de espada a endermen y al dragón del End."
     rarity: common
     level-rarities: {'2': uncommon, '3': rare}
     trigger: ATTACK
@@ -712,6 +761,7 @@ enchantments:
 
   cleanse:
     name: "Purga de la Luz"
+    description: "Puede eliminar efectos de poción negativos."
     rarity: rare
     trigger: PERIODIC
     slots: armor
@@ -725,6 +775,7 @@ enchantments:
 
   creeper_guard:
     name: "Legión de la Mecha"
+    description: "Puede invocar un creeper guardián cuando un ataque te deja cerca de morir."
     rarity: legendary
     trigger: DEFEND
     slots: armor
@@ -738,6 +789,7 @@ enchantments:
 
   extinguish:
     name: "Bendición de la Lluvia"
+    description: "Puede apagar al jugador si está en llamas."
     rarity: common
     trigger: PERIODIC
     slots: armor
@@ -752,6 +804,7 @@ enchantments:
 
   rocket_boost:
     name: "Estela de Supernova"
+    description: "Puede aumentar el impulso de cohetes al planear con élitros."
     rarity: rare
     level-rarities: {'2': epic, '3': legendary}
     trigger: FLIGHT_USE
@@ -768,6 +821,7 @@ enchantments:
 
   retaliation_fire:
     name: "Venganza de Salamandra"
+    description: "La armadura puede incendiar al atacante."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: DEFEND
@@ -785,6 +839,7 @@ enchantments:
 
   night_hunter:
     name: "Cazador de Medianoche"
+    description: "Aumenta el daño de espada a criaturas durante la noche."
     rarity: uncommon
     level-rarities: {'2': rare, '3': epic}
     trigger: ATTACK
@@ -802,6 +857,7 @@ enchantments:
 
   reflect:
     name: "Espejo del Némesis"
+    description: "Puede cancelar el golpe y devolver daño aumentado al atacante."
     rarity: legendary
     level-rarities: {'2': legendary, '3': legendary}
     trigger: DEFEND
@@ -819,6 +875,7 @@ enchantments:
 
   revive:
     name: "Renacer del Fénix"
+    description: "La armadura puede evitar un golpe letal y recuperar salud."
     rarity: legendary
     level-rarities: {'2': legendary, '3': legendary}
     trigger: INJURY
@@ -835,6 +892,7 @@ enchantments:
 
   glide_boost:
     name: "Alas del Vendaval"
+    description: "Impulsa los élitros con clic derecho mientras planeas."
     rarity: epic
     level-rarities: {'2': legendary, '3': legendary}
     trigger: FLIGHT_USE
@@ -850,6 +908,7 @@ enchantments:
 
   critical_finish:
     name: "Sentencia Final"
+    description: "Puede infligir un golpe de remate a un objetivo con menos de 5 puntos de vida."
     rarity: legendary
     trigger: ATTACK
     slots: hand

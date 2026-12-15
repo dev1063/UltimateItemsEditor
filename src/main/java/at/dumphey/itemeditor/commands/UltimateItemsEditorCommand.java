@@ -56,6 +56,8 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }
         if (args[0].equalsIgnoreCase("backup") || args[0].equalsIgnoreCase("restore")) {
             archive(sender, args);
+        } else if (args[0].equalsIgnoreCase("enchant")) {
+            giveEnchantSupply(sender, args);
         } else if (args[0].equalsIgnoreCase("version")) {
             showVersion(sender);
         } else if (args[0].equalsIgnoreCase("modules")) {
@@ -253,6 +255,13 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         if (!sender.hasPermission(Permissions.WILDCARD)) return java.util.Collections.emptyList();
         if (args.length == 2 && itemEditor.modules().savedItems() && args[0].equalsIgnoreCase("backup"))
             return filterByString(java.util.Arrays.asList("create", "list"), args[1]);
+        if (args.length >= 2 && args[0].equalsIgnoreCase("enchant") && itemEditor.modules().customEnchantments()) {
+            if (args.length == 2) return filterByString(java.util.List.of("book", "powder", "protector"), args[1]);
+            if (args.length == 3 && args[1].equalsIgnoreCase("book"))
+                return filterByString(itemEditor.getTriggerEngine().enchantCatalog().entries().stream()
+                        .map(at.dumphey.itemeditor.engine.EnchantCatalog.Entry::id).collect(Collectors.toList()), args[2]);
+            return java.util.Collections.emptyList();
+        }
         if (args.length >= 2 && args[0].equalsIgnoreCase("modules")) {
             if (args.length == 2) return filterByString(ModuleConfig.KEYS, args[1]);
             if (args.length == 3 && ModuleConfig.KEYS.contains(args[1]))
@@ -282,7 +291,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }
         List<String> possibilities = new ArrayList<>();
         if (args.length == 1) {
-            java.util.Collections.addAll(possibilities, "help", "version", "modules", "list", "backup", "restore");
+            java.util.Collections.addAll(possibilities, "help", "version", "modules", "list", "backup", "restore", "enchant");
             possibilities.add("give");
             possibilities.add("delete");
             possibilities.add("template");
@@ -339,6 +348,33 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
 
     private at.dumphey.itemeditor.styler.LanguageManager lang() {
         return itemEditor.getStyleService().getLang();
+    }
+
+    private void giveEnchantSupply(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage(lang().prefixed("player-only"));
+            return;
+        }
+        var catalog = itemEditor.getTriggerEngine().enchantCatalog();
+        ItemStack item = null;
+        if (args.length == 2) item = catalog.createSupply(args[1].toLowerCase(java.util.Locale.ROOT));
+        if (args.length == 4 && args[1].equalsIgnoreCase("book")) {
+            try {
+                item = catalog.createToken(args[2].toLowerCase(java.util.Locale.ROOT), Integer.parseInt(args[3]));
+            } catch (NumberFormatException ignored) {
+                // Invalid level is reported with the command usage.
+            }
+        }
+        if (item == null) {
+            sender.sendMessage(lang().prefixed("enchant-command"));
+            return;
+        }
+        Player player = (Player) sender;
+        if (!player.getInventory().addItem(item).isEmpty()) {
+            sender.sendMessage(lang().prefixed("enchant-inventory-full"));
+            return;
+        }
+        sender.sendMessage(lang().prefixed("enchant-received"));
     }
 
     private void archive(CommandSender sender, String[] args) {
@@ -453,6 +489,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         help(sender, "modules", "", "uie-help-2", false);
         help(sender, "edit", "", "uie-help-3", true);
         help(sender, "reopen", "", "uie-help-4", true);
+        help(sender, "enchant", "", "enchant-command", true);
         help(sender, "backup", "", "archive-help", false);
         help(sender, "restore", "", "restore-help", false);
         help(sender, "save", "", "uie-help-5", true);

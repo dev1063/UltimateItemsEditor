@@ -23,7 +23,7 @@ Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, cre
 ## Instalación y actualización
 
 1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-2.5.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+2. Coloca `UltimateItemsEditor-2.6.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
 El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de
@@ -108,6 +108,25 @@ de equipo. Si Paper expone su evento de armadura, se actualizan al tick siguient
 durante el segundo, repartiendo jugadores entre ticks.
 
 ## Encantamientos personalizados
+
+### Libros, fichas, polvo y protectores
+
+- `/ie enchant book blood_pact 2` entrega la ficha de prueba. `/ie enchant powder` y `/ie enchant protector` entregan los consumibles. Los comandos requieren el permiso de administración del editor.
+- El lore muestra las probabilidades y los controles disponibles. La ficha se gasta en cada intento válido. La probabilidad que sobra es un fallo normal que conserva el equipo. El yunque cobra niveles y usa las mismas tasas.
+- Aplica el polvo en el inventario sobre una ficha individual. Cada polvo añade puntos de éxito hasta llegar a 100 y reduce la destrucción cuando la suma superaría 100.
+- Aplica el protector en el inventario sobre equipo compatible. Pierde una carga al salvar el equipo. Para habilitar destrucción de equipo usa `custom-enchant-acquisition.inventory.destruction-mode: item` en config.yml. El modo predeterminado `enchantment` conserva el equipo.
+- Configura el material, la probabilidad y los métodos de cada encantamiento dentro de su entrada en custom-enchantments.yml. Ejemplo de sección para añadir dentro de blood_pact:
+
+```yaml
+token:
+  material: EMERALD
+  color: "&c"
+  success-percent: 65
+  destruction-percent: 15
+  methods: [right, hands, anvil]
+```
+
+En config.yml, el bloque `custom-enchant-acquisition` controla los métodos globales. `right` y `left` son clics en inventario. `hands` usa clic derecho al aire agachado con la ficha en mano principal y el equipo en la secundaria. `anvil` usa el yunque. Ejecuta `/ie rules reload` después de editar. Las fichas emitidas conservan sus tasas y su material. La identidad se lee de los datos del objeto y permite seguir usando libros antiguos del plugin.
 
 En 2.5.0 el catálogo v5 añade 41 encantamientos. Al cargar un catálogo v4 se guarda una copia catalog-pre-v5-*.bak y solo se añaden identificadores nuevos que falten. Se mantienen los cambios locales y las bajas anteriores. Cada entrada nueva admite `enabled: false` y `description`. Usa `/ie rules reload` y `/ie rules errors` tras editar el YAML. FISH_CATCH se activa al recoger una captura y FISH_HOOK al enganchar una entidad.
 
@@ -452,7 +471,7 @@ Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 21**. Con
 mvn clean package
 ```
 
-El JAR se genera en `target/UltimateItemsEditor-2.5.0.jar`.
+El JAR se genera en `target/UltimateItemsEditor-2.6.0.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.

@@ -26,7 +26,8 @@ public final class EnchantCatalog {
     private static final String[] ROMAN = {"", "I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI"};
     private final Map<String, java.util.Set<String>> conflicts = new LinkedHashMap<>();
     private int limit;
-    private boolean display, glint, roman;
+    private boolean display, glint, roman, rarityColors;
+    private ConfigurationSection bundledDescriptions;
     private final CatalogMining mining;
     private final CatalogWorkQueue work;
     private final CatalogEffects effects;
@@ -51,6 +52,13 @@ public final class EnchantCatalog {
         return work.discarded();
     }
 
+    public org.bukkit.inventory.ItemStack createToken(String id, int level) {
+        Entry entry = get(id);
+        return entry == null || level < 1 || level > entry.maxLevel() ? null : acquisition.createBook(entry, level);
+    }
+
+    public org.bukkit.inventory.ItemStack createSupply(String id) { return acquisition.createSupply(id); }
+
     void startAcquisition() {
         acquisition.start();
     }
@@ -71,7 +79,17 @@ public final class EnchantCatalog {
         display = config.getBoolean(key + "enabled", true);
         glint = config.getBoolean(key + "glint", true);
         roman = config.getBoolean(key + "roman", true);
+        rarityColors = config.getBoolean(key + "rarity-colors", true);
         work.loadLimits();
+        try (InputStream stream = engine.plugin().getResource(RESOURCE)) {
+            if (stream != null) {
+                try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                    bundledDescriptions = YamlConfiguration.loadConfiguration(reader).getConfigurationSection("enchantments");
+                }
+            }
+        } catch (java.io.IOException ex) {
+            engine.addError(RESOURCE + ": " + ex.getMessage());
+        }
         final File file = new File(engine.plugin().getDataFolder(), RESOURCE);
         final YamlConfiguration yaml = new YamlConfiguration();
         try {
@@ -175,8 +193,16 @@ public final class EnchantCatalog {
                 }
                 map.remove("name");
                 map.remove("introduced");
-                String description = String.valueOf(map.getOrDefault("description", ""));
+                String defaultDescription = bundledDescriptions == null ? "" : bundledDescriptions.getString(id + ".description", "");
+                String description = String.valueOf(map.getOrDefault("description", defaultDescription));
                 map.remove("description");
+                Object tokenValue = map.remove("token");
+                Map<String, Object> token = Cfg.map(tokenValue);
+                if (tokenValue != null && token == null) throw pc.error("token must be a section");
+                if (token == null) token = Collections.emptyMap();
+                Cfg.checkKeys(token, pc.child("token"), "material", "success-percent", "destruction-percent",
+                        "methods", "color");
+                VanillaEnchantAcquisition.validateToken(token, pc.child("token"));
                 java.util.Set<String> blocked = new java.util.HashSet<>();
                 Object values = map.remove("conflicts");
                 if (values != null) {
@@ -226,7 +252,7 @@ public final class EnchantCatalog {
                     alternateRule = RuleLoader.compile(engine, "catalog." + id + ".alternate", RESOURCE, map)
                             .withLevelActions(actions);
                 }
-                entries.put(id, new Entry(id, name, description, rarity, rarityByLevel, base));
+                entries.put(id, new Entry(id, name, description, token, rarity, rarityByLevel, base));
                 conflicts.put(id, blocked);
                 rules.add(base.withLevelActions(actions));
                 if (alternateRule != null) {
@@ -251,14 +277,16 @@ public final class EnchantCatalog {
         private final String id;
         private final String name;
         private final String description;
+        final Map<String, Object> token;
         private final EnchantRarity rarity;
         private final EnchantRarity[] rarityByLevel;
         private final Rule rule;
 
-        Entry(String id, String name, String description, EnchantRarity rarity, EnchantRarity[] rarityByLevel, Rule rule) {
+        Entry(String id, String name, String description, Map<String, Object> token, EnchantRarity rarity, EnchantRarity[] rarityByLevel, Rule rule) {
             this.id = id;
             this.name = name;
             this.description = description;
+            this.token = token;
             this.rarity = rarity;
             this.rarityByLevel = rarityByLevel;
             this.rule = rule;
@@ -273,6 +301,17 @@ public final class EnchantCatalog {
         }
 
         public String description() { return description; }
+
+        String label(int level, boolean roman) {
+            String suffix = maxLevel() == 1 ? "" : " " + (roman ? ROMAN[level] : level);
+            return name.replace('\n', ' ').replace('\r', ' ') + suffix;
+        }
+
+        String color(int level) {
+            Object value = token.get("color");
+            return value == null ? rarity(level).color.toString()
+                    : org.bukkit.ChatColor.translateAlternateColorCodes('&', value.toString());
+        }
 
         public int maxLevel() {
             return rarityByLevel.length - 1;
@@ -342,8 +381,7 @@ public final class EnchantCatalog {
                 Entry entry = get(tag.getKey());
                 int level = tag.getValue();
                 if (entry == null || level < 1 || level > entry.maxLevel()) continue;
-                String suffix = entry.maxLevel() == 1 ? "" : " " + (roman ? ROMAN[level] : String.valueOf(level));
-                lines.add("§r§7" + entry.name().replace('\n', ' ').replace('\r', ' ') + suffix);
+                lines.add("§r" + (rarityColors ? entry.color(level) : "§7") + entry.label(level, roman));
             }
         }
         org.bukkit.persistence.PersistentDataContainer data = meta.getPersistentDataContainer();
