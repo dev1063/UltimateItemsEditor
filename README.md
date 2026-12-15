@@ -1,24 +1,31 @@
 # UltimateItemsEditor
 
-## Copias de ítems desde 2.4.0
-
-Con `ie.*` y `modules.saved-items: true`, ejecuta `/ie backup`. Espera la confirmación y guarda el archivo de `plugins/UltimateItemsEditor/backups/` fuera del servidor. El archivo comprimido .uie incluye los objetos registrados, sus nombres y sus identificadores de categoría. No incluye inventarios, definiciones de habilidades, consumibles, catálogos ni configuración de categorías. Conserva también esos YAML si utilizas funciones personalizadas.
-
-Copia el archivo sin descomprimir en la misma carpeta del servidor destino. Usa `/ie backup list` y después `/ie restore <ID>` con o sin extensión. Comprueba el resultado en `/ie list`. Los nombres existentes se omiten. No hace falta reiniciar. Si falla la escritura de algún objeto, revisa la consola y repite la importación para recuperar los que falten.
-
-Usa solo copias propias de confianza. El archivo utiliza serialización Bukkit y requiere UltimateItemsEditor compatible y una versión de Minecraft compatible. Evita bajar de versión. Máximo 100 000 entradas y 128 MiB de registros antes de comprimir. La validación precede a la importación por lotes. No detengas el servidor durante el proceso.
-
 Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, crear consumibles y habilidades, y aplicar **100 encantamientos personalizados**. El editor se abre con `/ie edit`. Basado en Item Editor 2 de Dumphey.
 
+- [Primeros cinco minutos](#primeros-cinco-minutos)
 - [Instalación y actualización](#instalación-y-actualización)
 - [Módulos y menús](#módulos-y-menús)
 - [Encantamientos personalizados](#encantamientos-personalizados)
 - [Adquisición, libros y rarezas](#adquisición-libros-y-rarezas)
 - [Rendimiento](#rendimiento)
 - [Consumibles, habilidades y reglas](#consumibles-habilidades-y-reglas)
+- [Copias de seguridad y traslado](#copias-de-seguridad-y-traslado)
 - [Comandos y permisos](#comandos-y-permisos)
 - [Archivos y estilos](#archivos-y-estilos)
+- [Solución de problemas](#solución-de-problemas)
 - [Compilación y extensiones](#compilación-y-extensiones)
+
+## Primeros cinco minutos
+
+| Quiero… | Pasos |
+| --- | --- |
+| Personalizar un objeto | Sostén el objeto, usa `/ie edit`, entra en **Aspecto** o **Propiedades** y pulsa **Finalizar**. |
+| Guardar una copia reutilizable | Usa `/ie save espada_evento`, selecciona una categoría y espera la confirmación. Recupérala con `/ie get espada_evento`. |
+| Probar un encantamiento custom con una espada | Usa `/ie enchant book blood_pact 2` y aplica la ficha según su lore. Para probar el efecto directamente, sostén la espada y ejecuta `/ie tag enchant blood_pact 2`. |
+| Entregar un premio desde una caja | Crea y prueba el premio con `/ie consumable quick`. Configura la caja para ejecutar `/ie consumable give` con el nombre del jugador. |
+| Revisar una instalación | Usa `/ie version`, `/ie modules` y `/ie rules errors`. |
+
+Ejecuta `/ie language spanish` para seleccionar los mensajes en español. Los textos ya escritos en objetos permanecen hasta que los edites o regeneres su apariencia.
 
 ## Instalación y actualización
 
@@ -290,12 +297,49 @@ custom-enchant-acquisition:
 | --- | --- |
 | Éxito | Se aplica el encantamiento y se consume el libro. |
 | Destrucción en modo `enchantment` | Se destruye el libro y conservas el ítem con sus encantamientos anteriores. |
-| Destrucción en modo `item` | Se destruyen el libro y el ítem. |
-| Fallo sin destrucción | Conservas el libro y el ítem. Es el porcentaje que queda hasta 100. |
+| Destrucción en modo `item` | Se gasta la ficha. Si hay protector, conserva el objeto y gasta una carga. Sin cargas, se destruye el objeto. |
+| Fallo sin destrucción | Se gasta la ficha y conservas el objeto. Es el porcentaje que queda hasta 100. |
 
 Una sola tirada decide el resultado. Si éxito y destrucción suman más de 100, el plugin reduce la probabilidad efectiva de destrucción y lo registra en consola.
 
-**Yunque:** coloca el ítem a la izquierda y el libro a la derecha. Si el nivel mejora el ítem, el resultado consume el libro y cobra el coste base más `nivel - 1` y la penalización por trabajos previos. Pon `anvil.enabled: false` si quieres exigir la tirada del inventario a todos los libros custom.
+**Dos manos:** lleva la ficha en la mano principal y el equipo en la secundaria. Agáchate y haz clic derecho al aire.
+
+**Yunque:** coloca el equipo a la izquierda y la ficha a la derecha. Haz un clic normal en la vista previa con el cursor vacío. La vista previa muestra el resultado si sale éxito. El intento consume una ficha y cobra el coste base más el nivel de la ficha menos uno y la penalización por trabajos previos. El yunque aplica las mismas probabilidades que los otros métodos.
+
+### Crear un encantamiento propio
+
+Añade este ejemplo **dentro de `enchantments`** en `custom-enchantments.yml`. Usa espacios para la sangría y un ID distinto para cada entrada.
+
+```yaml
+  chispa_de_prueba:
+    name: "Chispa de prueba"
+    description: "Prende fuego al objetivo con una espada de hierro."
+    rarity: uncommon
+    trigger: ATTACK
+    slots: hand
+    materials: [IRON_SWORD]
+    cooldown: 4s
+    conditions:
+      - melee: true
+      - target-player: false
+    token:
+      material: EMERALD
+      color: "&6"
+      success-percent: 75
+      destruction-percent: 10
+      methods: [right, hands, anvil]
+    levels:
+      '1': [{ignite: 2s}]
+      '2': [{ignite: 4s}]
+```
+
+1. Ejecuta `/ie rules reload` y consulta `/ie rules errors`.
+2. Sostén una espada de hierro, usa `/ie tag enchant chispa_de_prueba 1` y golpea a una criatura.
+3. Usa `/ie enchant book chispa_de_prueba 2` para probar la entrega y los métodos de aplicación.
+
+`materials` describe el equipo compatible. `token.material` describe la ficha que lleva el jugador. Guarda los niveles consecutivos desde `'1'` hasta un máximo de 16. `conflicts` acepta una lista de IDs y bloquea la aplicación en ambos sentidos. `custom-enchant-display.max-per-item` limita los encantamientos del catálogo por objeto.
+
+Los porcentajes se guardan en la ficha al generarla. Cambiar el YAML afecta las fichas nuevas. Los métodos permitidos se comprueban con la configuración activa y deben estar habilitados globalmente y en `token.methods`, si declaras esa lista. Si cambias los métodos, los textos de fichas anteriores pueden mostrar las instrucciones originales.
 
 ### Rareza por encantamiento y nivel
 
@@ -422,11 +466,19 @@ rules:
       - particle: {particle: flame, count: 10}
 ```
 
-- **Eventos:** `INTERACT`, `BLOCK_BREAK`, `BLOCK_DAMAGE`, `BLOCK_PLACE`, `FISH_HOOK`, `ITEM_WEAR`, `CONSUME`, `DROP`, `SHOOT_BOW`, `THROW_TRIDENT`, `ATTACK`, `DEFEND`, `INJURY`, `FLIGHT_USE`, `KILL`, `DEATH`, `JOIN`, `QUIT` y `PERIODIC`.
+- **Eventos:** `INTERACT`, `BLOCK_BREAK`, `BLOCK_DAMAGE`, `BLOCK_PLACE`, `FISH_HOOK`, `FISH_CATCH`, `ITEM_WEAR`, `CONSUME`, `DROP`, `SHOOT_BOW`, `THROW_TRIDENT`, `ATTACK`, `DEFEND`, `INJURY`, `FLIGHT_USE`, `KILL`, `DEATH`, `JOIN`, `QUIT` y `PERIODIC`.
 - **Condiciones:** mundo, clic, ranura, estado del jugador, permiso, probabilidad, comparación de valores, datos del ítem y tipo de objetivo. Combina condiciones con `all`, `any` y `not`. Consulta los [ejemplos de reglas](src/main/resources/rules/examples.yml).
 - **Acciones:** `message` para chat, `title` para título y subtítulo, `actionbar` para la barra rápida, `sound`, `particle`, `command`, `potion`, `damage`, `heal`, `feed`, `ignite`, `set-damage`, `cancel`, `set-cooldown`, `delay` e `if`. `target: self` actúa sobre el jugador y `target: target` sobre el objetivo del evento, si existe.
 - **Duraciones y textos:** `5s`, `20t`, `2m` o `500ms`. Un número sin unidad representa segundos. Los textos y comandos admiten placeholders como `%player%`, `%target%`, `%level%` y `%cooldown%`.
 - **Diagnóstico:** `/ie rules errors` muestra reglas inválidas. Las reglas con errores repetidos se desactivan según `triggers.max-rule-errors`. Por defecto, las reglas omiten los eventos que otros plugins cancelaron.
+
+## Copias de seguridad y traslado
+
+Con `ie.*` y `modules.saved-items: true`, ejecuta `/ie backup`. Espera la confirmación y guarda el archivo de `plugins/UltimateItemsEditor/backups/` fuera del servidor. El archivo comprimido .uie incluye los objetos registrados, sus nombres y sus identificadores de categoría. No incluye inventarios, definiciones de habilidades, consumibles, catálogos ni configuración de categorías. Conserva también esos YAML si utilizas funciones personalizadas.
+
+Copia el archivo sin descomprimir en la misma carpeta del servidor destino. Usa `/ie backup list` y después `/ie restore <ID>` con o sin extensión. Comprueba el resultado en `/ie list`. Los nombres existentes se omiten. No hace falta reiniciar. Si falla la escritura de algún objeto, revisa la consola y repite la importación para recuperar los que falten.
+
+Usa solo copias propias de confianza. El archivo utiliza serialización Bukkit y requiere UltimateItemsEditor compatible y una versión de Minecraft compatible. Evita bajar de versión. Máximo 100 000 entradas y 128 MiB de registros antes de comprimir. La validación precede a la importación por lotes. No detengas el servidor durante el proceso.
 
 ## Comandos y permisos
 
@@ -434,6 +486,10 @@ El permiso administrativo es **`ie.*`**. `/ie`, `/uie` y `/itemeditor` son alias
 
 | Comando | Función |
 | --- | --- |
+| `/ie help`, `/ie version` | Consultar la ayuda y las versiones del plugin y del servidor. |
+| `/ie modules [ID] [on\|off]` | Revisar módulos efectivos y guardar cambios para el siguiente reinicio. |
+| `/ie backup [create\|list]`, `/ie restore <ID>` | Exportar, listar copias o registrar objetos de un archivo .uie. |
+| `/ie enchant book <id> <nivel>`, `/ie enchant powder`, `/ie enchant protector` | Recibir una ficha, polvo o protector en el inventario propio. |
 | `/ie edit`, `/ie reopen` | Abrir el editor o reabrir el último ítem. |
 | `/ie save <nombre>`, `/ie get <nombre>`, `/ie delete <nombre>` | Abrir el selector de guardado, obtener o borrar una entrada. |
 | `/ie give <jugador> <ítem> <cantidad>` | Entregar un ítem guardado. |
@@ -441,7 +497,9 @@ El permiso administrativo es **`ie.*`**. `/ie`, `/uie` y `/itemeditor` son alias
 | `/ie template [apply\|reset\|list\|inspect\|reload]` | Configurar plantillas para el ítem o consultar las disponibles. |
 | `/ie language [idioma]` | Consultar o cambiar el idioma. |
 | `/ie rules <list\|info\|reload\|errors\|stats>` | Gestionar reglas, recargar la configuración y consultar el rendimiento. |
-| `/ie tag <item\|enchant\|info>` | Etiquetar o inspeccionar el ítem sostenido. |
+| `/ie tag item <id>`, `/ie tag item clear` | Asignar o quitar el ID de comportamiento del ítem sostenido. |
+| `/ie tag enchant <id> <nivel>` | Aplicar el nivel directamente. El nivel 0 elimina el encantamiento. |
+| `/ie tag info`, `/ie tag refresh` | Consultar las etiquetas o regenerar las líneas de encantamientos del objeto. |
 | `/ie consumable <subcomando>` | Crear, editar, entregar o administrar consumibles. |
 | `/ie customitem <subcomando>` | Crear, editar, entregar o administrar ítems con habilidades. También `/ie citem`. |
 
@@ -456,12 +514,34 @@ Las rutas de esta tabla son relativas a `plugins/UltimateItemsEditor/`.
 | `armor-sets.yml` | Bonos de atributo para conjuntos parciales y completos. |
 | `rules/*.yml` | Reglas adicionales para eventos. |
 | `consumables/<id>.yml`, `customitems/<id>.yml` | Definiciones de consumibles e ítems con habilidades. |
+| `backups/*.uie` | Copias exportadas por `/ie backup`. |
 | `items/` | Ítems guardados desde el editor y los comandos. |
 | `palettes.yml`, `palettes/*.yml` | Plantillas, prefijos, encabezados, pies de lore e iconos. |
 | `enchantsstyle/vanilla.yml`, `enchantsstyle/custom.yml`, `enchantsstyle/attributes.yml` | Formatos y orden de encantamientos y atributos. |
 | `messages/<idioma>.yml` | Mensajes y textos de plantillas. |
 
 Las plantillas pueden conservar el lore original según `keep-item-lore`. Volver a aplicar una plantilla reemplaza sus líneas generadas. `/ie template reset` recupera el estilo original almacenado. Los formatos incluyen `&c`, `&#RRGGBB`, `<bold>`, gradientes y arcoíris. Para añadir un idioma, copia un archivo de `messages/`, tradúcelo y selecciónalo con `/ie language <idioma>`.
+
+## Solución de problemas
+
+| Síntoma | Qué revisar |
+| --- | --- |
+| El comando abre otro plugin | Prueba `/ultimateitemseditor` y comprueba si hay otro JAR que registra `/ie`. |
+| Falta una pestaña | Comprueba sus dependencias con `/ie modules` y reinicia tras cambiar interruptores. |
+| La ficha no se puede aplicar | Comprueba el material del equipo, que sea un objeto suelto, el nivel actual, los conflictos y el límite. |
+| El polvo o el protector no se aplica | Usa el inventario personal y el clic habilitado. Separa la ficha de la pila y comprueba que su éxito esté por debajo de 100 %. Para el protector, revisa que el equipo admita encantamientos del catálogo y que no lleve cargas activas. |
+| El protector nunca pierde cargas | Solo se gasta ante una tirada que destruiría el equipo. Comprueba el modo `item` y la tasa de destrucción efectiva. |
+| Una regla no se ejecuta | Consulta `/ie rules errors`. Revisa ranura, material, ID, evento, condiciones y cooldown. Si el evento fue cancelado por otro plugin, revisa sus permisos y regiones. |
+| Cambié los nombres o colores del catálogo y el equipo sigue igual | Recarga con `/ie rules reload` y actualiza el equipo sostenido con `/ie tag refresh`. |
+| Restauré la copia y faltan poderes | Copia también el catálogo y las definiciones YAML del servidor anterior. Si faltan categorías, revisa `saved-item-categories` y sus IDs. |
+| La configuración parece ignorar los cambios | Revisa la indentación, los booleanos sin comillas, la ruta del archivo y el estado del módulo. |
+
+| Cambios | Cómo aplicarlos |
+| --- | --- |
+| Interruptores de módulos, categorías y conjuntos de armadura | Reinicia el servidor. |
+| Catálogo de encantamientos, reglas y adquisición | `/ie rules reload`. |
+| Plantillas, estilos y traducciones en disco | `/ie template reload` con las plantillas activas, o reinicia. |
+| Definiciones de premios y habilidades | `/ie consumable reload` o `/ie customitem reload`. Ambos gestores tienen un subcomando `errors`. |
 
 ## Compilación y extensiones
 
@@ -475,3 +555,57 @@ El JAR se genera en `target/UltimateItemsEditor-2.6.0.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.
+
+### Mapa del código
+
+El paquete raíz es `at.dumphey.itemeditor`.
+
+| Dónde empezar | Qué encontrarás |
+| --- | --- |
+| [UltimateItemsEditor.java](src/main/java/at/dumphey/itemeditor/UltimateItemsEditor.java) | Inicio y apagado, registro de servicios, listeners y carga de datos. |
+| [PluginModules.java](src/main/java/at/dumphey/itemeditor/PluginModules.java) y [ModuleConfig.java](src/main/java/at/dumphey/itemeditor/ModuleConfig.java) | Interruptores, dependencias, validación y migración del YAML. |
+| [commands/](src/main/java/at/dumphey/itemeditor/commands) | Comandos, permisos, mensajes y autocompletado. |
+| [itemeditor/modules/](src/main/java/at/dumphey/itemeditor/itemeditor/modules) y [ui/](src/main/java/at/dumphey/itemeditor/ui) | Pestañas, pantallas y componentes de la interfaz. |
+| [itemeditor/storage/](src/main/java/at/dumphey/itemeditor/itemeditor/storage) | Guardado, restauración y archivo .uie. |
+| [styler/](src/main/java/at/dumphey/itemeditor/styler) | Idiomas, plantillas, colores y regeneración del lore. |
+| [engine/](src/main/java/at/dumphey/itemeditor/engine) | Eventos, definición de reglas, cooldowns, etiquetas, catálogo y adquisición. |
+| [api/](src/main/java/at/dumphey/itemeditor/api) | Servicio Bukkit para obtener premios desde otro plugin. |
+| [checks/](checks) | Comprobaciones ejecutables del repositorio. |
+
+Una regla pasa de YAML a `RuleLoader`, que resuelve condiciones y acciones mediante sus fábricas. `TriggerSources` transforma el evento de Bukkit en un `TriggerContext`. `TriggerEngine` selecciona las reglas según evento, equipo y etiquetas y comprueba filtros y cooldowns antes de ejecutar. Si añades un evento revisa su registro y qué campos puede rellenar. Un objetivo, bloque o ítem puede faltar según el evento.
+
+Si cambias el lore de encantamientos, empieza por `EnchantCatalog` y revisa cómo interactúa con `VanillaEnchantAcquisition` y el sistema de plantillas. El plugin conserva el ID y el nivel en datos persistentes de Bukkit. Actualizar solo el texto visible no cambia el efecto.
+
+### Integrar recompensas desde otro plugin
+
+Declara `softdepend: [UltimateItemsEditor]` en tu `plugin.yml` si la integración es opcional. Compila tu plugin contra el JAR de UltimateItemsEditor con alcance `provided` y usa el servicio en el hilo del servidor una vez habilitado.
+
+```java
+import at.dumphey.itemeditor.api.ConsumableRewards;
+import org.bukkit.Bukkit;
+import org.bukkit.inventory.ItemStack;
+
+public ItemStack crearPremio(String id) {
+    ConsumableRewards rewards = Bukkit.getServicesManager().load(ConsumableRewards.class);
+    return rewards == null ? null : rewards.createItem(id);
+}
+```
+
+Llama a este método desde la ruta de integración cuando UltimateItemsEditor esté habilitado. El servicio puede faltar si el módulo no está activo. `createItem(id)` también devuelve `null` cuando el premio no existe, está desactivado o le falta configuración. Ante ese resultado, la tienda o caja puede mostrar un error y evitar cobrar al jugador.
+
+Para extender el motor de reglas desde Java, espera a que el plugin esté habilitado y comprueba si `ItemEditor.INSTANCE.getTriggerEngine()` devuelve `null`. Registra una fábrica con `registerAction` o `registerCondition` y recarga las reglas para compilar las definiciones que referencian la extensión. Usa `ParseContext.error(...)` para indicar la ruta del YAML al rechazar un valor.
+
+### Comprobar cambios antes de publicar
+
+El POM genera bytecode compatible con Java 17 y compila contra Spigot API 1.21.4. Usa JDK 21 para compilar contra esa API y probar esa versión de Minecraft. Spigot API y PlaceholderAPI se resuelven como dependencias provistas por el servidor o por el plugin instalado.
+
+Las comprobaciones de `checks/` son clases con `main` que se ejecutan por separado. Desde la raíz del repositorio, añade `target/classes` y las dependencias de Maven al classpath al compilarlas y ejecutarlas. El empaquetado Maven por sí solo no ejecuta esas clases.
+
+| Comprobación | Qué cubre |
+| --- | --- |
+| `ModuleCheck` | Activación, dependencias y migración de configuración. |
+| `CatalogCheck` | Estructura de catálogo, altas y conservación de cambios al migrar. |
+| `EnchantTokenCheck` | Límites de las tiradas y validación de ajustes de fichas. |
+| `ArchiveCheck` | Exportación, lectura, integridad y persistencia de categorías. |
+
+Para cambios en eventos o inventarios, usa además un servidor de pruebas. Para validar la aplicación de fichas prueba una con éxito 100 %, otra con fallo normal y otra con destrucción 100 %. Repite la última con un protector de una carga. Verifica los objetos consumidos, el nivel de experiencia y el resultado al hacer clic normal en el yunque. En almacenamiento, exporta y restaura sobre una instalación que contenga un nombre duplicado y comprueba que el objeto anterior se conserva.
