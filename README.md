@@ -32,7 +32,19 @@ Activa `modules.textures: true` y reinicia. El núcleo usa el formato Java de de
 
 El catálogo admite herramientas, espadas y una lista acotada de objetos simples como el palo y la esmeralda. Para quitar la selección de un objeto, abre el menú y pulsa **Volver al aspecto base**. El módulo reserva la primera posición de texto de `CustomModelData`, conserva los campos y valores restantes y respeta los modelos ya gestionados por otros plugins. El material original, lore, encantamientos y etiquetas de habilidades se mantienen.
 
-Para animar una textura, monta fotogramas cuadrados en una tira vertical y añade `texture.png.mcmeta` a la carpeta del modelo. Ejemplo para dos fotogramas:
+Para una textura estática, exporta el PNG desde Blockbench en **8×8, 16×16, 32×32, 64×64 o 128×128**. El plugin conserva el PNG tal como lo exportes. El modelo 3D mantiene sus coordenadas UV independientemente de la resolución del PNG.
+
+Para una textura animada, monta fotogramas cuadrados del mismo tamaño en una tira vertical y añade `texture.png.mcmeta` junto a `texture.png`.
+
+| Resolución | PNG estático | PNG con dos fotogramas |
+| --- | --- | --- |
+| x8 | 8×8 | 8×16 |
+| x16 | 16×16 | 16×32 |
+| x32 | 32×32 | 32×64 |
+| x64 | 64×64 | 64×128 |
+| x128 | 128×128 | 128×256 |
+
+Ejemplo de `texture.png.mcmeta` para dos fotogramas:
 
 ```json
 {"animation":{"frametime":4,"frames":[0,1]}}
