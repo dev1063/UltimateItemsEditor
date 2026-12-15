@@ -1,5 +1,13 @@
 # UltimateItemsEditor
 
+## Copias de ítems desde 2.4.0
+
+Con `ie.*` y `modules.saved-items: true`, ejecuta `/ie backup`. Espera la confirmación y guarda el archivo de `plugins/UltimateItemsEditor/backups/` fuera del servidor. El archivo comprimido .uie incluye los objetos registrados, sus nombres y sus identificadores de categoría. No incluye inventarios, definiciones de habilidades, consumibles, catálogos ni configuración de categorías. Conserva también esos YAML si utilizas funciones personalizadas.
+
+Copia el archivo sin descomprimir en la misma carpeta del servidor destino. Usa `/ie backup list` y después `/ie restore <ID>` con o sin extensión. Comprueba el resultado en `/ie list`. Los nombres existentes se omiten. No hace falta reiniciar. Si falla la escritura de algún objeto, revisa la consola y repite la importación para recuperar los que falten.
+
+Usa solo copias propias de confianza. El archivo utiliza serialización Bukkit y requiere UltimateItemsEditor compatible y una versión de Minecraft compatible. Evita bajar de versión. Máximo 100 000 entradas y 128 MiB de registros antes de comprimir. La validación precede a la importación por lotes. No detengas el servidor durante el proceso.
+
 Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, crear consumibles y habilidades, y aplicar **59 encantamientos personalizados**. El editor se abre con `/ie edit`. Basado en Item Editor 2 de Dumphey.
 
 - [Instalación y actualización](#instalación-y-actualización)
@@ -15,7 +23,7 @@ Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, cre
 ## Instalación y actualización
 
 1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-2.3.1.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+2. Coloca `UltimateItemsEditor-2.4.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
 El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de
@@ -401,7 +409,7 @@ Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 21**. Con
 mvn clean package
 ```
 
-El JAR se genera en `target/UltimateItemsEditor-2.3.1.jar`.
+El JAR se genera en `target/UltimateItemsEditor-2.4.0.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.

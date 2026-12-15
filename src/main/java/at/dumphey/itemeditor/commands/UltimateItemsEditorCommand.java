@@ -54,7 +54,9 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
             sender.sendMessage(itemEditor.getStyleService().getLang().prefixed("module-disabled", "%module%", disabled));
             return true;
         }
-        if (args[0].equalsIgnoreCase("version")) {
+        if (args[0].equalsIgnoreCase("backup") || args[0].equalsIgnoreCase("restore")) {
+            archive(sender, args);
+        } else if (args[0].equalsIgnoreCase("version")) {
             showVersion(sender);
         } else if (args[0].equalsIgnoreCase("modules")) {
             showModules(sender, args);
@@ -249,6 +251,8 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(Permissions.WILDCARD)) return java.util.Collections.emptyList();
+        if (args.length == 2 && itemEditor.modules().savedItems() && args[0].equalsIgnoreCase("backup"))
+            return filterByString(java.util.Arrays.asList("create", "list"), args[1]);
         if (args.length >= 2 && args[0].equalsIgnoreCase("modules")) {
             if (args.length == 2) return filterByString(ModuleConfig.KEYS, args[1]);
             if (args.length == 3 && ModuleConfig.KEYS.contains(args[1]))
@@ -278,7 +282,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }
         List<String> possibilities = new ArrayList<>();
         if (args.length == 1) {
-            java.util.Collections.addAll(possibilities, "help", "version", "modules", "list");
+            java.util.Collections.addAll(possibilities, "help", "version", "modules", "list", "backup", "restore");
             possibilities.add("give");
             possibilities.add("delete");
             possibilities.add("template");
@@ -335,6 +339,52 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
 
     private at.dumphey.itemeditor.styler.LanguageManager lang() {
         return itemEditor.getStyleService().getLang();
+    }
+
+    private void archive(CommandSender sender, String[] args) {
+        ItemStorage storage = itemEditor.getItemStorage();
+        boolean restore = args[0].equalsIgnoreCase("restore");
+        boolean list = !restore && args.length == 2 && args[1].equalsIgnoreCase("list");
+        if (args.length > 2 || (restore && args.length != 2)
+                || (!restore && !list && args.length == 2 && !args[1].equalsIgnoreCase("create"))) {
+            sender.sendMessage(lang().msg("archive-help"));
+            sender.sendMessage(lang().msg("restore-help"));
+            return;
+        }
+        if (storage.archiveBusy()) { sender.sendMessage(lang().prefixed("archive-busy")); return; }
+        if (!restore && !list && storage.size() == 0) {
+            sender.sendMessage(lang().prefixed("archive-empty"));
+            return;
+        }
+        String id = restore ? args[1].replaceFirst("[.]uie$", "")
+                : java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+                + "-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        if (!id.matches("[A-Za-z0-9_-]{1,80}")) {
+            sender.sendMessage(lang().msg("restore-help"));
+            return;
+        }
+        storage.archiveBusy(true);
+        sender.sendMessage(lang().prefixed("archive-start"));
+        java.util.concurrent.CompletableFuture<String> task;
+        if (list) {
+            task = storage.backupList().thenApplyAsync(ids -> lang().prefixed("archive-list",
+                    "%count%", String.valueOf(ids.size()), "%ids%", String.join(", ", ids)), storage.mainThreadExecutor());
+        } else if (restore) {
+            task = storage.restore(id).thenApplyAsync(result -> lang().prefixed("restore-done",
+                    "%count%", String.valueOf(result.restored), "%skip%", String.valueOf(result.skipped),
+                    "%failed%", String.valueOf(result.failed)), storage.mainThreadExecutor());
+        } else {
+            task = storage.backup(id).thenApplyAsync(count -> lang().prefixed("archive-done",
+                    "%count%", String.valueOf(count), "%id%", id), storage.mainThreadExecutor());
+        }
+        task.whenCompleteAsync((message, error) -> {
+            storage.archiveBusy(false);
+            if (error == null) sender.sendMessage(message);
+            else {
+                UltimateItemsEditor.getInstance().getLogger().log(java.util.logging.Level.WARNING, "Item archive: " + id, error);
+                sender.sendMessage(lang().prefixed("archive-error"));
+            }
+        }, storage.mainThreadExecutor());
     }
 
     private void showVersion(CommandSender sender) {
@@ -403,6 +453,8 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         help(sender, "modules", "", "uie-help-2", false);
         help(sender, "edit", "", "uie-help-3", true);
         help(sender, "reopen", "", "uie-help-4", true);
+        help(sender, "backup", "", "archive-help", false);
+        help(sender, "restore", "", "restore-help", false);
         help(sender, "save", "", "uie-help-5", true);
         help(sender, "manage", "", "uie-help-6", true);
         help(sender, "get", "", "uie-help-7", true);

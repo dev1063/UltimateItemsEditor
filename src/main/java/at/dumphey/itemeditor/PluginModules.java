@@ -66,7 +66,7 @@ public final class PluginModules {
         switch (command.toLowerCase(Locale.ROOT)) {
             case "template":
                 return templates() ? null : (vanilla() ? "templates" : VANILLA);
-            case "save": case "get": case "manage": case "give": case "delete": case "list":
+            case "backup": case "restore": case "save": case "get": case "manage": case "give": case "delete": case "list":
                 return savedItems() ? null : "saved-items";
             case "edit":
             case "reopen":
