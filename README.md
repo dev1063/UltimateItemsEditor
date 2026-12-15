@@ -19,6 +19,19 @@ Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, cre
 
 ## Modelos y texturas 3D
 
+### Importación directa en 3.0.3
+
+1. Activa `modules.textures` y ejecuta `/ie reload`.
+2. Guarda `martillo.bbmodel` o `martillo.obj` en `plugins/UltimateItemsEditor/textures/models/`.
+3. Guarda `martillo.png` en `plugins/UltimateItemsEditor/textures/textures/`. Usa exactamente el mismo nombre base y un solo atlas PNG.
+4. Ejecuta `/ie textures reload` o espera la reconstrucción automática. Selecciona el modelo en **/ie edit → Texturas y modelos**.
+
+Opcionalmente, coloca `martillo.settings.json` al lado del modelo con `{"materials":["NETHERITE_PICKAXE"]}`. Sin este archivo, el modelo se ofrece para los materiales simples compatibles del editor. Para un PNG animado, coloca `martillo.png.mcmeta` junto al PNG. Las carpetas anteriores con `model.json` siguen disponibles.
+
+Los proyectos Blockbench se convierten como modelos estáticos de cubos Java, con un eje de rotación por cubo. Para mallas usa OBJ. Como el modelo de ítem Java usa cubos, el importador aproxima la superficie OBJ con vóxeles y muestrea el atlas. Las formas curvas y los detalles finos pueden verse distintos. El importador admite un atlas externo y omite MTL, animaciones de huesos y texturas incrustadas.
+
+El catálogo de ayuda se abre desde `/ie enchant help` y es de solo lectura para jugadores. Los libros nuevos muestran rareza en color, descripción gris, éxito verde y fallo rojo. En un objeto con Autorecogida y Autofundición, primero se convierte el drop y después se mete en el inventario. Los sobrantes quedan en el suelo. Autofundición respeta Toque de Seda y la actualización quita el antiguo 45 % solo si coincide con la condición de fábrica.
+
 Activa `modules.textures: true` y reinicia. El núcleo usa el formato Java de definiciones de ítems introducido en 1.21.4. Está pensado para clientes Java 1.21.4 a 1.21.11. Verifica tu versión concreta con un cliente antes de distribuir el paquete.
 
 1. Abre en Blockbench un proyecto **Java Block/Item**. Exporta el modelo de ítem como `model.json`. Guarda su único atlas PNG como `texture.png`. El exportador del plugin reasigna la referencia del atlas a su propio espacio de nombres.
@@ -76,7 +89,7 @@ Ejecuta `/ie language spanish` para seleccionar los mensajes en español. Los te
 ## Instalación y actualización
 
 1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-3.0.2.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+2. Coloca `UltimateItemsEditor-3.0.3.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
 El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de

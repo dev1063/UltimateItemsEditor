@@ -4,7 +4,7 @@
 # Set enabled: false on an entry to disable it.
 # Each entry uses the same triggers, conditions and actions as rules.
 # Use consecutive levels starting at 1 (up to 16). Materials are required.
-catalog-version: 5
+catalog-version: 6
 enchantments:
   blood_pact:
     name: "Pacto de sangre"
@@ -113,7 +113,7 @@ enchantments:
 
   tunneler:
     name: "Quebramontañas"
-    description: "Excava planos de 3×3 a 6×6 con pico o pala."
+    description: "Excava planos de 3×3 a 6×6 y recoge menas y bloques compatibles con tu herramienta."
     rarity: epic
     level-rarities: {'2': legendary, '3': legendary, '4': legendary}
     trigger: BLOCK_BREAK
@@ -418,13 +418,11 @@ enchantments:
 
   autocook:
     name: "Forja del Sol"
-    description: "Puede fundir los drops compatibles con recetas de horno."
+    description: "Funde los drops compatibles con recetas de horno. Respeta Toque de Seda."
     rarity: rare
     trigger: BLOCK_BREAK
     slots: hand
     materials: [WOODEN_AXE, WOODEN_PICKAXE, WOODEN_SHOVEL, WOODEN_HOE, STONE_AXE, STONE_PICKAXE, STONE_SHOVEL, STONE_HOE, IRON_AXE, IRON_PICKAXE, IRON_SHOVEL, IRON_HOE, GOLDEN_AXE, GOLDEN_PICKAXE, GOLDEN_SHOVEL, GOLDEN_HOE, DIAMOND_AXE, DIAMOND_PICKAXE, DIAMOND_SHOVEL, DIAMOND_HOE, NETHERITE_AXE, NETHERITE_PICKAXE, NETHERITE_SHOVEL, NETHERITE_HOE]
-    conditions:
-      - chance: 45
     levels:
       '1': [{catalog-cook: true}]
 

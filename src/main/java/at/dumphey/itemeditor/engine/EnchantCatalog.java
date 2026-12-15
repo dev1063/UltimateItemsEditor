@@ -108,7 +108,7 @@ public final class EnchantCatalog {
 
     private void upgrade(File file, YamlConfiguration yaml) {
         final ConfigurationSection userEntries = yaml.getConfigurationSection("enchantments");
-        if (yaml.getInt("catalog-version") >= 5 || userEntries == null) {
+        if (yaml.getInt("catalog-version") >= 6 || userEntries == null) {
             return;
         }
         final YamlConfiguration bundled = new YamlConfiguration();
@@ -119,7 +119,7 @@ public final class EnchantCatalog {
             try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 bundled.load(reader);
             }
-            java.nio.file.Path backup = java.nio.file.Files.createTempFile(file.toPath().getParent(), "catalog-pre-v5-", ".bak");
+            java.nio.file.Path backup = java.nio.file.Files.createTempFile(file.toPath().getParent(), "catalog-pre-v6-", ".bak");
             java.nio.file.Files.copy(file.toPath(), backup, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             mergeDefaults(yaml, bundled);
             final Map<String, Object> raw = Cfg.map(Cfg.plain(yaml));
@@ -131,7 +131,7 @@ public final class EnchantCatalog {
 
     static void mergeDefaults(YamlConfiguration yaml, YamlConfiguration bundled) {
         final ConfigurationSection userEntries = yaml.getConfigurationSection("enchantments");
-        if (userEntries == null || yaml.getInt("catalog-version") >= 5) return;
+        if (userEntries == null || yaml.getInt("catalog-version") >= 6) return;
         final ConfigurationSection defaults = bundled.getConfigurationSection("enchantments");
         final boolean missingEntries = yaml.getInt("catalog-version") < 3;
         for (String id : defaults.getKeys(false)) {
@@ -157,7 +157,18 @@ public final class EnchantCatalog {
                 if (!applicable.isEmpty()) configured.set("level-rarities", applicable);
             }
         }
-        yaml.set("catalog-version", 5);
+        ConfigurationSection autoCook = userEntries.getConfigurationSection("autocook");
+        if (autoCook != null && java.util.Objects.equals(Cfg.plain(autoCook.get("conditions")),
+                List.of(Map.of("chance", 45)))) autoCook.set("conditions", null);
+        updateDefaultDescription(userEntries, defaults, "autocook", "Puede fundir los drops compatibles con recetas de horno.");
+        updateDefaultDescription(userEntries, defaults, "tunneler", "Excava planos de 3×3 a 6×6 con pico o pala.");
+        yaml.set("catalog-version", 6);
+    }
+
+    private static void updateDefaultDescription(ConfigurationSection current, ConfigurationSection bundled,
+                                                 String id, String previous) {
+        String key = id + ".description";
+        if (previous.equals(current.getString(key))) current.set(key, bundled.getString(key));
     }
 
     List<Rule> compile(ConfigurationSection yaml) {
@@ -302,6 +313,8 @@ public final class EnchantCatalog {
 
         public String description() { return description; }
 
+        public String rarityColor() { return rarity.color.toString(); }
+
         String label(int level, boolean roman) {
             String suffix = maxLevel() == 1 ? "" : " " + (roman ? ROMAN[level] : level);
             return name.replace('\n', ' ').replace('\r', ' ') + suffix;
@@ -333,7 +346,7 @@ public final class EnchantCatalog {
             return rarity(level).key();
         }
 
-        java.util.Set<Material> materials() {
+        public java.util.Set<Material> materials() {
             return rule.getMaterials();
         }
 

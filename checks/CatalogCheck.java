@@ -32,7 +32,7 @@ public class CatalogCheck {
         old.set("enchantments.blood_pact.name","Local");
         old.set("enchantments.tide_lung.enabled",false);
         EnchantCatalog.mergeDefaults(old,defaults);
-        check(old.getInt("catalog-version")==5);
+        check(old.getInt("catalog-version")==6);
         check(!old.contains("enchantments.ember_edge"));
         check(old.getString("enchantments.blood_pact.name").equals("Local"));
         check(!old.getBoolean("enchantments.tide_lung.enabled",true));

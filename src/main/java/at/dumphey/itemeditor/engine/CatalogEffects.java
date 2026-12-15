@@ -61,7 +61,7 @@ final class CatalogEffects implements Listener {
     private final Map<UUID, Summon> summons = new HashMap<>();
     private final Map<Block, BlockState> magma = new HashMap<>();
     private final Map<Chunk, Integer> tickets = new HashMap<>();
-    private final Map<Block, DropPlan> collections = new HashMap<>();
+    private final Map<DropKey, DropPlan> collections = new HashMap<>();
     private Map<Material, ItemStack> cooked;
     private BukkitTask collectionCleanup;
     private boolean listening;
@@ -123,9 +123,9 @@ final class CatalogEffects implements Listener {
         if (!(ctx.event instanceof BlockBreakEvent)) return;
         listen();
         final BlockBreakEvent event = (BlockBreakEvent) ctx.event;
-        final DropPlan plan = collections.compute(ctx.block, (block, current) ->
+        final DropPlan plan = collections.compute(DropKey.of(event.getBlock(), event.getPlayer()), (block, current) ->
                 current != null && current.original == event ? current : new DropPlan(event));
-        if (cook) plan.cook = true;
+        if (cook) plan.cook = ctx.item == null || !ctx.item.containsEnchantment(org.bukkit.enchantments.Enchantment.SILK_TOUCH);
         else plan.collect = true;
         if (collectionCleanup == null) {
             collectionCleanup = later(1, () -> {
@@ -135,29 +135,37 @@ final class CatalogEffects implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockDrops(BlockDropItemEvent event) {
         if (collections.isEmpty()) return;
-        final DropPlan plan = collections.remove(event.getBlock());
-        if (plan == null || plan.original.isCancelled() || event.isCancelled()
-                || plan.original.getPlayer() != event.getPlayer()) return;
-        if (plan.cook && cooked == null) loadRecipes();
-        final Iterator<Item> iterator = event.getItems().iterator();
-        while (iterator.hasNext()) {
-            final Item drop = iterator.next();
-            ItemStack stack = drop.getItemStack();
-            final ItemStack result = plan.cook && !stack.hasItemMeta() ? cooked.get(stack.getType()) : null;
-            if (result != null && stack.getAmount() * (long) result.getAmount() <= result.getMaxStackSize()) {
-                final int count = stack.getAmount() * result.getAmount();
-                stack = result.clone();
-                stack.setAmount(count);
-                drop.setItemStack(stack);
+        DropPlan plan = collections.remove(DropKey.of(event.getBlock(), event.getPlayer()));
+        if (plan == null) return;
+        // The actual entities are available after final cancellation and vanilla spawning.
+        later(1, () -> {
+            if (plan.original.isCancelled() || !plan.original.isDropItems() || event.isCancelled()) return;
+            if (plan.cook && cooked == null) loadRecipes();
+            Player player = event.getPlayer();
+            for (Item drop : event.getItems()) {
+                if (!drop.isValid() || drop.isDead()) continue;
+                ItemStack stack = drop.getItemStack();
+                ItemStack result = plan.cook && !stack.hasItemMeta() ? cooked.get(stack.getType()) : null;
+                if (result != null && stack.getAmount() * (long) result.getAmount() <= result.getMaxStackSize()) {
+                    int count = stack.getAmount() * result.getAmount();
+                    stack = result.clone();
+                    stack.setAmount(count);
+                    drop.setItemStack(stack);
+                }
+                if (!plan.collect || !player.isOnline() || player.getWorld() != drop.getWorld()) continue;
+                Map<Integer, ItemStack> rest = player.getInventory().addItem(stack.clone());
+                if (rest.isEmpty()) drop.remove();
+                else drop.setItemStack(rest.get(0));
             }
-            if (plan.collect) {
-                final Map<Integer, ItemStack> rest = event.getPlayer().getInventory().addItem(stack.clone());
-                if (rest.isEmpty()) iterator.remove();
-                else drop.setItemStack(rest.values().iterator().next());
-            }
+        });
+    }
+
+    private record DropKey(UUID world, int x, int y, int z, UUID player) {
+        static DropKey of(Block block, Player player) {
+            return new DropKey(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ(), player.getUniqueId());
         }
     }
 

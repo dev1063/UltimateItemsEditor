@@ -94,22 +94,12 @@ final class CatalogMining {
 
         boolean accepts(Material material) {
             if (this == TUNNEL) {
-                return TunnelMaterials.ALLOWED.contains(material);
+                return !material.isAir() && material.isBlock() && material.getHardness() >= 0;
             }
             final String name = material.name();
             return this == VEIN ? name.endsWith("_ORE") || material == Material.ANCIENT_DEBRIS
                     : name.endsWith("_LOG") || name.endsWith("_STEM") && !name.equals("MUSHROOM_STEM");
         }
-    }
-
-    private static final class TunnelMaterials {
-        // A geological allowlist keeps containers, machines and decorations out of area digging.
-        static final Set<Material> ALLOWED = java.util.EnumSet.of(Material.STONE, Material.COBBLESTONE,
-                Material.DEEPSLATE, Material.COBBLED_DEEPSLATE, Material.TUFF, Material.CALCITE, Material.GRANITE,
-                Material.DIORITE, Material.ANDESITE, Material.NETHERRACK, Material.BLACKSTONE, Material.BASALT,
-                Material.SMOOTH_BASALT, Material.END_STONE, Material.DIRT, Material.GRASS_BLOCK, Material.COARSE_DIRT,
-                Material.ROOTED_DIRT, Material.PODZOL, Material.SAND, Material.RED_SAND, Material.GRAVEL,
-                Material.CLAY, Material.SOUL_SAND, Material.SOUL_SOIL, Material.MUD, Material.MYCELIUM);
     }
 
     private final class Job {
@@ -207,7 +197,8 @@ final class CatalogMining {
             if (mode == Mode.TUNNEL ? !mode.accepts(type) : type != material && type != alternateOre) {
                 return false;
             }
-            if (!candidate.isPreferredTool(player.getInventory().getItemInMainHand())) {
+            if (candidate.isLiquid() || !candidate.isPreferredTool(player.getInventory().getItemInMainHand())
+                    || (mode == Mode.TUNNEL && candidate.getState() instanceof org.bukkit.block.TileState)) {
                 return false;
             }
             breaking = true;

@@ -1,0 +1,38 @@
+name: Build UltimateItemsEditor 3
+on:
+  push:
+    branches: [texturas-3.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compile
+        run: mvn --batch-mode clean package dependency:build-classpath -Dmdep.outputFile=target/dependencies.txt
+      - name: Run checks
+        run: |
+          deps="$(cat target/dependencies.txt)"
+          javac --release 17 -encoding UTF-8 -cp "target/classes:$deps" -d target/checks checks/*.java
+          cp="target/checks:target/classes:$deps"
+          java -cp "$cp" ModuleCheck
+          java -cp "$cp" ModernApiCheck Spigot-1.21.4
+          java -cp "$cp" at.dumphey.itemeditor.engine.CatalogCheck
+          java -cp "$cp" at.dumphey.itemeditor.engine.EnchantTokenCheck
+          java -cp "$cp" at.dumphey.itemeditor.itemeditor.storage.ArchiveCheck
+          java -cp "$cp" at.dumphey.itemeditor.textures.TexturePackCheck
+          java -cp "$cp" at.dumphey.itemeditor.textures.FlatModelsCheck
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UltimateItemsEditor-3.0.3
+          path: target/UltimateItemsEditor-3.0.3.jar
+          if-no-files-found: error

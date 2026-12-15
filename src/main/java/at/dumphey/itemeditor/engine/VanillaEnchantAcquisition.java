@@ -542,9 +542,14 @@ final class VanillaEnchantAcquisition implements Listener {
         LanguageManager lang = language();
         List<String> lore = new ArrayList<>();
         lore.add(entry.rarity(level).color + lang.rawOr("catalog-rarity-" + entry.rarityKey(level), entry.rarity(level).name()));
+        lore.add("");
         lore.add("§7" + (entry.description().isBlank() ? lang.msg("enchant-token-description") : entry.description()));
-        lore.add(lang.msg("enchant-success-rate", "%value%", String.valueOf(success)));
-        lore.add(lang.msg(destroyItem ? "enchant-item-risk" : "enchant-token-risk", "%value%", String.valueOf(destruction)));
+        lore.add("");
+        lore.add("§a" + ChatColor.stripColor(lang.msg("enchant-success-rate", "%value%", String.valueOf(success))));
+        lore.add("§c" + ChatColor.stripColor(lang.msg("enchant-failure-rate", "%value%", String.valueOf(100 - success))));
+        lore.add("§c" + ChatColor.stripColor(lang.msg(destroyItem ? "enchant-item-risk" : "enchant-token-risk",
+                "%value%", String.valueOf(destruction))));
+        lore.add("");
         Book book = new Book(entry.id(), level);
         if (method(book, "right")) lore.add(lang.msg("catalog-book-inventory-hint"));
         if (method(book, "left")) lore.add(lang.msg("enchant-left-hint"));

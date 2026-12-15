@@ -46,6 +46,15 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         final boolean isPlayer = sender instanceof Player;
+        if (args.length == 2 && args[0].equalsIgnoreCase("enchant") && args[1].equalsIgnoreCase("help")) {
+            if (!(sender instanceof Player player)) sender.sendMessage(lang().prefixed("player-only"));
+            else if (!itemEditor.modules().customEnchantments())
+                sender.sendMessage(lang().prefixed("module-disabled-live", "%module%", "custom-enchantments"));
+            else itemEditor.getUiManager().open(player,
+                    new at.dumphey.itemeditor.itemeditor.modules.enchantments.EnchantHelpScreen(player,
+                            itemEditor.getTriggerEngine().enchantCatalog()));
+            return true;
+        }
         if (!sender.hasPermission(Permissions.WILDCARD)) {
             sender.sendMessage(lang().prefixed("uie-denied"));
             return true;
@@ -261,7 +270,12 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission(Permissions.WILDCARD)) return java.util.Collections.emptyList();
+        if (!sender.hasPermission(Permissions.WILDCARD)) {
+            if (args.length == 1) return filterByString(java.util.List.of("enchant"), args[0]);
+            if (args.length == 2 && args[0].equalsIgnoreCase("enchant"))
+                return filterByString(java.util.List.of("help"), args[1]);
+            return java.util.Collections.emptyList();
+        }
         if (args.length >= 2 && args[0].equalsIgnoreCase("per-reload")) {
             java.util.Set<String> used = new java.util.HashSet<>();
             for (int i = 1; i < args.length - 1; i++) used.add(args[i].toLowerCase(java.util.Locale.ROOT));
@@ -273,7 +287,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         if (args.length == 2 && args[0].equalsIgnoreCase("textures") && itemEditor.modules().active("textures"))
             return filterByString(java.util.List.of("reload", "status", "pack", "off"), args[1]);
         if (args.length >= 2 && args[0].equalsIgnoreCase("enchant") && itemEditor.modules().customEnchantments()) {
-            if (args.length == 2) return filterByString(java.util.List.of("book", "powder", "protector"), args[1]);
+            if (args.length == 2) return filterByString(java.util.List.of("help", "book", "powder", "protector"), args[1]);
             if (args.length == 3 && args[1].equalsIgnoreCase("book"))
                 return filterByString(itemEditor.getTriggerEngine().enchantCatalog().entries().stream()
                         .map(at.dumphey.itemeditor.engine.EnchantCatalog.Entry::id).collect(Collectors.toList()), args[2]);

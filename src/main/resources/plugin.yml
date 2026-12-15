@@ -12,7 +12,6 @@ commands:
     description: UltimateItemsEditor management command
     usage: /ie
     aliases: [ ie, uie, itemeditor ]
-    permission: ie.*
 
   uiepack:
     description: Optional UltimateItemsEditor resource pack

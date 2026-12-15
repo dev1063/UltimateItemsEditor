@@ -42,18 +42,24 @@ final class TexturePack {
         List<String> rejected = new ArrayList<>();
         Map<String, byte[]> files = new TreeMap<>();
         long size = 0;
+        Path textures = sources.resolveSibling("textures");
+        Set<String> imported = new HashSet<>();
         for (Path folder : folders) {
-            String id = folder.getFileName().toString();
-            if (!Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)) continue;
+            String filename = folder.getFileName().toString();
+            boolean legacy = Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS);
+            if (!legacy && !filename.endsWith(".obj") && !filename.endsWith(".bbmodel")) continue;
+            String id = legacy ? filename : filename.substring(0, filename.lastIndexOf('.'));
             try {
                 if (!id.matches("[a-z0-9_-]{1,48}")) throw new IOException("Invalid model ID");
+                if (imported.contains(id)) throw new IOException("ID de modelo repetido");
                 Map<String, byte[]> assets = new TreeMap<>();
-                Model model = read(folder, id, assets);
+                Model model = legacy ? read(folder, id, assets) : readFlat(folder, textures, id, assets);
                 long next = assets.values().stream().mapToLong(bytes -> bytes.length).sum();
                 if (size + next > TOTAL_LIMIT) throw new IOException("Pack asset limit reached");
                 size += next;
                 files.putAll(assets);
                 models.add(model);
+                imported.add(id);
             } catch (IOException | RuntimeException error) {
                 rejected.add(id + ": " + error.getMessage());
             }
@@ -101,8 +107,35 @@ final class TexturePack {
     }
 
     private static Model read(Path folder, String id, Map<String, byte[]> files) throws IOException {
-        JsonObject model = object(file(folder, "model.json"));
-        JsonObject settings = object(file(folder, "model-settings.json"));
+        return assemble(id, object(file(folder, "model.json")), object(file(folder, "model-settings.json")),
+                file(folder, "texture.png"), folder.resolve("texture.png.mcmeta"), files);
+    }
+
+    private static Model readFlat(Path source, Path textures, String id, Map<String, byte[]> files) throws IOException {
+        if (!Files.isDirectory(textures, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Falta la carpeta textures/textures");
+        byte[] png = file(textures, id + ".png");
+        int[] dimensions = dimensions(png);
+        Path animation = textures.resolve(id + ".png.mcmeta");
+        int atlasHeight = Files.exists(animation, LinkOption.NOFOLLOW_LINKS) ? dimensions[0] : dimensions[1];
+        byte[] data = file(source.getParent(), source.getFileName().toString());
+        JsonObject model = source.getFileName().toString().endsWith(".bbmodel")
+                ? ModelImporter.blockbench(object(data), dimensions[0], atlasHeight)
+                : ModelImporter.obj(data, dimensions[0], atlasHeight);
+        Path settingsFile = source.resolveSibling(id + ".settings.json");
+        JsonObject settings;
+        if (Files.exists(settingsFile, LinkOption.NOFOLLOW_LINKS)) {
+            settings = object(file(settingsFile.getParent(), settingsFile.getFileName().toString()));
+        } else {
+            settings = new JsonObject();
+            JsonArray defaults = new JsonArray();
+            MATERIALS.stream().filter(material -> !material.startsWith("copper_")).forEach(defaults::add);
+            settings.add("materials", defaults);
+        }
+        return assemble(id, model, settings, png, animation, files);
+    }
+
+    private static Model assemble(String id, JsonObject model, JsonObject settings, byte[] png,
+                                  Path animation, Map<String, byte[]> files) throws IOException {
         Set<String> materials = new TreeSet<>();
         for (JsonElement value : settings.getAsJsonArray("materials")) {
             String material = value.getAsString().toLowerCase(Locale.ROOT);
@@ -166,12 +199,10 @@ final class TexturePack {
             }
         }
         if (model.has("overrides")) throw new IOException("Legacy overrides are not supported");
-        byte[] png = file(folder, "texture.png");
         int[] dimensions = dimensions(png);
-        Path animation = folder.resolve("texture.png.mcmeta");
         String prefix = "assets/" + NAMESPACE + "/";
         if (Files.exists(animation, LinkOption.NOFOLLOW_LINKS)) {
-            JsonObject info = object(file(folder, "texture.png.mcmeta"));
+            JsonObject info = object(file(animation.getParent(), animation.getFileName().toString()));
             validateAnimation(info.getAsJsonObject("animation"), dimensions[0], dimensions[1]);
             files.put(prefix + "textures/item/" + id + ".png.mcmeta", json(info));
         }

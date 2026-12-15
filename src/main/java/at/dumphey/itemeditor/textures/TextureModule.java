@@ -139,22 +139,38 @@ public final class TextureModule implements Listener {
     private List<String> fingerprint() throws IOException {
         if (Files.isSymbolicLink(root)) throw new IOException("Directorio de texturas inválido");
         Files.createDirectories(models);
+        Path images = root.resolve("textures");
+        Files.createDirectories(images);
+        if (!Files.isDirectory(images, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Directorio de PNG inválido");
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) || !Files.isDirectory(models, LinkOption.NOFOLLOW_LINKS))
             throw new IOException("Directorio de modelos inválido");
         List<String> result = new ArrayList<>();
         try (var stream = Files.list(models)) {
             for (Path dir : stream.sorted().limit(129).toList()) {
-                if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) continue;
-                result.add(dir.getFileName().toString());
-                for (String name : List.of("model-settings.json", "model.json", "texture.png", "texture.png.mcmeta")) {
-                    try {
-                        var attrs = Files.readAttributes(dir.resolve(name), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-                        result.add(name + ":" + attrs.size() + ":" + attrs.lastModifiedTime());
-                    } catch (NoSuchFileException missing) { result.add(name + ":missing"); }
+                String filename = dir.getFileName().toString();
+                if (Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
+                    for (String name : List.of("model-settings.json", "model.json", "texture.png", "texture.png.mcmeta"))
+                        stampFile(dir.resolve(name), result);
+                } else if (filename.endsWith(".bbmodel") || filename.endsWith(".obj")) {
+                    String id = filename.substring(0, filename.lastIndexOf('.'));
+                    stampFile(dir, result);
+                    stampFile(models.resolve(id + ".settings.json"), result);
+                    stampFile(images.resolve(id + ".png"), result);
+                    stampFile(images.resolve(id + ".png.mcmeta"), result);
                 }
             }
         }
         return result;
+    }
+
+    private void stampFile(Path file, List<String> result) throws IOException {
+        String name = root.relativize(file).toString();
+        try {
+            var attrs = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            result.add(name + ":" + attrs.size() + ":" + attrs.lastModifiedTime());
+        } catch (NoSuchFileException missing) {
+            result.add(name + ":missing");
+        }
     }
 
     private void watch() {
