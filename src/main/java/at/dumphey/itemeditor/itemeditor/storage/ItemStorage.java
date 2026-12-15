@@ -74,19 +74,14 @@ public class ItemStorage {
         return thread;
     });
 
-    public void reload() {
-        plugin.getLogger().info("Reloading items.");
-        if (!pending.isEmpty()) {
-            try {
-                io.submit(() -> { }).get(10, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            } catch (ExecutionException | TimeoutException | RejectedExecutionException e) {
-                plugin.getLogger().log(Level.WARNING, "Could not flush items before reloading", e);
-                return;
-            }
-        }
+    public boolean busy() { return archiveBusy || !pending.isEmpty() || queuedBytes.get() > 0; }
+
+    public void clearSortedCache() { sortedCache = null; }
+
+    public void reload() { reloadChecked(); }
+
+    public boolean reloadChecked() {
+        if (busy() || io.isShutdown()) return false;
         final Map<String, SerializedItem> loadedItems = new HashMap<>();
         final Set<String> recoveredItems = new HashSet<>();
         try {
@@ -105,11 +100,16 @@ public class ItemStorage {
             }
         } catch (IOException | RuntimeException ex) {
             plugin.getLogger().log(Level.SEVERE, "Could not read the saved item directory", ex);
-            return;
+            return false;
         }
         pending.clear();
         recovered.clear();
         recovered.addAll(recoveredItems);
+        loadedItems.replaceAll((key, item) -> {
+            SerializedItem previous = durable.get(key);
+            return previous != null && java.util.Objects.equals(previous.getCategory(), item.getCategory())
+                    && previous.getItemStack().equals(item.getItemStack()) ? previous : item;
+        });
         storedItems.clear();
         storedItems.putAll(loadedItems);
         durable.clear();
@@ -117,6 +117,7 @@ public class ItemStorage {
         sortedCache = null;
         loaded = true;
         plugin.getLogger().info("Loaded " + storedItems.size() + " items from storage.");
+        return true;
     }
 
     /** Waits (at most 10 seconds) for the queued writes during plugin shutdown. */

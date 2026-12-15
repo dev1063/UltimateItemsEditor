@@ -69,13 +69,26 @@ public final class TextureModule implements Listener {
             plugin.getLogger().warning("Distribución de texturas deshabilitada: " + error.getMessage());
         }
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        registerMenu();
+        worker.scheduleWithFixedDelay(this::watch, 5, 5, TimeUnit.SECONDS);
+
+    }
+
+    public void registerMenu() {
         var menu = ItemEditor.INSTANCE.getEditorMenu();
         menu.registerCategory(new EditorCategory("textures", "Texturas y modelos", "Aspecto del equipo",
                 Material.PAINTING, Material.CYAN_STAINED_GLASS_PANE, 35, null));
         menu.registerOption("textures", "models", 10, (screen, player) ->
                 new ActionUiItem(screen, player, ItemBuilder.uiItem(Material.PAINTING, "Modelos 3D"),
                         () -> ItemEditor.INSTANCE.getUiManager().open(player, new TexturePicker(player, this))));
-        worker.scheduleWithFixedDelay(() -> rebuild(false, null), 0, 5, TimeUnit.SECONDS);
+    }
+
+    public Set<UUID> optedPlayers() { return Set.copyOf(optedIn); }
+
+    public void restoreOptedPlayers(Set<UUID> players) {
+        optedIn.addAll(players);
+        for (Player player : plugin.getServer().getOnlinePlayers())
+            if (optedIn.contains(player.getUniqueId())) offer(player);
     }
 
     private void startHttp() throws IOException {
@@ -144,33 +157,48 @@ public final class TextureModule implements Listener {
         return result;
     }
 
-    private void rebuild(boolean force, CommandSender sender) {
-        if (closed) return;
+    private void watch() {
         try {
-            List<String> scanned = fingerprint();
-            if (!force && scanned.equals(stamp)) return;
-            TexturePack.Build next = TexturePack.build(models);
-            if (!scanned.equals(fingerprint())) {
-                if (sender != null) tell(sender, "Los archivos siguen cambiando. Se reintentará automáticamente.");
-                return;
-            }
-            List<String> oldProblems = problems;
-            problems = next.rejected();
-            if (!oldProblems.equals(problems)) problems.forEach(plugin.getLogger()::warning);
-            publish(next);
-            stamp = scanned;
-            if (sender != null) tell(sender, "Modelos válidos: " + next.models().size() + ". Rechazados: " + problems.size());
+            rebuild(false);
         } catch (IOException | RuntimeException error) {
             String message = "No se pudo reconstruir el paquete: " + error.getMessage();
             if (!problems.equals(List.of(message))) plugin.getLogger().warning(message);
             problems = List.of(message);
-            if (sender != null) tell(sender, message);
         }
+    }
+
+    private String rebuild(boolean force) throws IOException {
+        if (closed) throw new IOException("Texturas desactivadas");
+        List<String> scanned = fingerprint();
+        if (!force && scanned.equals(stamp)) return "";
+        TexturePack.Build next = TexturePack.build(models);
+        if (!scanned.equals(fingerprint())) throw new IOException("Los archivos siguen cambiando. Se reintentará automáticamente.");
+        List<String> oldProblems = problems;
+        problems = next.rejected();
+        if (!oldProblems.equals(problems)) problems.forEach(plugin.getLogger()::warning);
+        publish(next);
+        stamp = scanned;
+        return next.models().size() + " modelos válidos · " + problems.size() + " rechazados";
+    }
+
+    public void reload(java.util.function.BiConsumer<Boolean, String> done) {
+        if (!rebuildQueued.compareAndSet(false, true)) {
+            done.accept(false, "Ya hay una compilación del paquete en curso");
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                String result = rebuild(true);
+                runMain(() -> done.accept(true, result));
+            } catch (IOException | RuntimeException ex) {
+                runMain(() -> done.accept(false, ex.getMessage()));
+            } finally { rebuildQueued.set(false); }
+        });
     }
 
     private void publish(TexturePack.Build next) throws IOException {
         TexturePack.Build current = active;
-        if (current != null && current.digest().equals(next.digest())) return;
+        if (closed || current != null && current.digest().equals(next.digest())) return;
         Path target = root.resolve(filename(next));
         Path tmp = Files.createTempFile(root, "pack-", ".tmp");
         try {
@@ -195,8 +223,6 @@ public final class TextureModule implements Listener {
         try { plugin.getServer().getScheduler().runTask(plugin, () -> { if (!closed) action.run(); }); }
         catch (org.bukkit.plugin.IllegalPluginAccessException ignored) { /* Server stopping. */ }
     }
-
-    private void tell(CommandSender sender, String line) { runMain(() -> sender.sendMessage(line)); }
 
     private void offer(Player player) {
         TexturePack.Build build = active;
@@ -248,6 +274,7 @@ public final class TextureModule implements Listener {
 
     public void stop() {
         closed = true;
+        HandlerList.unregisterAll(this);
         worker.shutdownNow();
         for (Player player : plugin.getServer().getOnlinePlayers()) remove(player);
         if (server != null) server.stop(0);
@@ -311,13 +338,7 @@ public final class TextureModule implements Listener {
             return;
         }
         switch (sub) {
-            case "reload" -> {
-                if (!rebuildQueued.compareAndSet(false, true)) return;
-                worker.execute(() -> {
-                    try { rebuild(true, sender); }
-                    finally { rebuildQueued.set(false); }
-                });
-            }
+            case "reload" -> reload((ok, message) -> sender.sendMessage((ok ? "§a" : "§c") + message));
             case "status" -> {
                 TexturePack.Build build = active;
                 sender.sendMessage(build == null ? "Todavía no hay paquete."

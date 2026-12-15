@@ -30,6 +30,8 @@ public final class ItemTags {
     private final NamespacedKey keyItem;
     private final NamespacedKey keyEnchants;
     // Keyed by the serialized tag, so edits and equipment swaps never reuse stale enchantments.
+    public void clearCache() { synchronized (parsed) { parsed.clear(); } }
+
     private final Map<String, ItemTagData> parsed = new LinkedHashMap<String, ItemTagData>(64, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, ItemTagData> eldest) {

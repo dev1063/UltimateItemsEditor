@@ -281,3 +281,7 @@ enchant-protector-hint: "&6Apply to compatible gear in your inventory. Blocks %v
 enchant-powder-applied: "&7Success chance increased to %value%%."
 enchant-single: "&7Split the stack before applying dust or a protector."
 enchant-supply-invalid: "&7This supply cannot be used on the selected item."
+
+uie-runtime-version: "&ePlugin %version% &8| &f%software% %build% &8| &7API %api% &8| &7Java %java%"
+uie-reload-usage: "&e/ie reload &7· &e/ie per-reload <module> [...]"
+uie-reload-invalid: "&cUnknown module %id%. Use TAB to list names."

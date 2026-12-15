@@ -45,10 +45,10 @@ public class ItemEditor implements Listener {
     private final PromptHandler promptHandler;
     private final VersionUtils compatUtils;
     private final ItemStorage itemStorage;
-    private final StyleService styleService;
-    private final TriggerEngine triggerEngine;
-    private final EditorMenu editorMenu;
-    private final PluginModules modules;
+    private StyleService styleService;
+    private TriggerEngine triggerEngine;
+    private EditorMenu editorMenu;
+    private PluginModules modules;
     private final Map<UUID, ItemStack> editing = new HashMap<>();
     /** Players currently editing a saved item (instead of the item in their hand). */
     private final Map<UUID, SavedEdit> editingSaved = new HashMap<>();
@@ -73,17 +73,35 @@ public class ItemEditor implements Listener {
         this.promptHandler = new PromptHandler();
         this.compatUtils = new VersionUtils();
         this.itemStorage = new ItemStorage();
-        final UltimateItemsEditor plugin = UltimateItemsEditor.getInstance();
-        this.modules = plugin.modules();
-        this.editorMenu = EditorMenu.withDefaults(modules.vanilla(), modules.active("custom-items"), modules.customEnchantments(),
-                modules.consumables(), VersionUtils.hasModernItemApi());
-        modules.configure(editorMenu);
+        configure(UltimateItemsEditor.getInstance().modules());
+    }
+
+    public void configure(PluginModules next) {
+        UltimateItemsEditor plugin = UltimateItemsEditor.getInstance();
+        if (triggerEngine != null) triggerEngine.shutdown();
+        this.modules = next;
+        reloadMenu();
         this.styleService = new StyleService(plugin, modules.templates());
-        this.triggerEngine = modules.triggerEngine()
-                ? new TriggerEngine(plugin, modules.customCommands(), modules.customEnchantments(), modules.consumables()) : null;
-        if (modules.consumables()) {
-            triggerEngine.consumables().setLanguageSource(styleService::getLang);
+        if (triggerEngine == null && modules.triggerEngine()) {
+            triggerEngine = new TriggerEngine(plugin, modules.customCommands(), modules.customEnchantments(), modules.consumables());
+        } else if (triggerEngine != null) {
+            triggerEngine.configure(modules.customCommands(), modules.customEnchantments(),
+                    modules.consumables(), modules.active("custom-items"));
         }
+        if (modules.consumables()) triggerEngine.consumables().setLanguageSource(() -> getStyleService().getLang());
+    }
+
+    public void reloadMenu() {
+        this.editorMenu = EditorMenu.withDefaults(modules.vanilla(), modules.active("custom-items"),
+                modules.customEnchantments(), modules.consumables(), VersionUtils.hasModernItemApi());
+        modules.configure(editorMenu);
+    }
+
+    public void reloadMemory() {
+        promptHandler.clear();
+        uiManager.clear();
+        itemStorage.clearSortedCache();
+        if (triggerEngine != null) triggerEngine.tags().clearCache();
     }
 
     public PluginModules modules() {
@@ -142,6 +160,10 @@ public class ItemEditor implements Listener {
     }
 
     private void saveEditedItem(Player player) {
+        if (!modules.savedItems()) {
+            player.sendMessage("§eEl núcleo de objetos guardados está desactivado.");
+            return;
+        }
         final UUID playerId = player.getUniqueId();
         final SavedEdit edit = editingSaved.get(playerId);
         if (edit.saving) return;

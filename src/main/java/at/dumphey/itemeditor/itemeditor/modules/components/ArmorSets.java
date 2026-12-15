@@ -56,6 +56,10 @@ public final class ArmorSets implements Listener {
     }
 
     public void start() {
+        if (prepare()) activate();
+    }
+
+    public boolean prepare() {
         final File file = new File(plugin.getDataFolder(), RESOURCE);
         try {
             if (!file.exists()) plugin.saveResource(RESOURCE, false);
@@ -69,7 +73,12 @@ public final class ArmorSets implements Listener {
             }
         } catch (Exception ex) {
             plugin.getLogger().log(Level.WARNING, "Could not load " + RESOURCE, ex);
+            return false;
         }
+        return true;
+    }
+
+    public void activate() {
         if (definitions.isEmpty()) return;
         Bukkit.getPluginManager().registerEvents(this, plugin);
         registerArmorChangeEvent();

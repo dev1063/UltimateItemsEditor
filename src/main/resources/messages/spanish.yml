@@ -365,3 +365,7 @@ enchant-protector-hint: "&6Aplica a un objeto compatible en el inventario. Bloqu
 enchant-powder-applied: "&7Probabilidad de éxito actualizada al %value%%."
 enchant-single: "&7Separa el objeto de la pila antes de aplicar el polvo o el protector."
 enchant-supply-invalid: "&7No puedes aplicar este consumible al objeto seleccionado."
+
+uie-runtime-version: "&ePlugin %version% &8| &f%software% %build% &8| &7API %api% &8| &7Java %java%"
+uie-reload-usage: "&e/ie reload &7· &e/ie per-reload <núcleo> [...]"
+uie-reload-invalid: "&cNúcleo desconocido %id%. Usa TAB para ver los nombres."

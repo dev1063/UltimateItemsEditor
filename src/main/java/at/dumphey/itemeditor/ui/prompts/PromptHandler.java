@@ -41,6 +41,8 @@ public class PromptHandler {
         });
     }
 
+    public void clear() { prompts.clear(); }
+
     public void onQuit(Player player) {
         prompts.remove(player);
     }

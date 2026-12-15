@@ -16,6 +16,15 @@ public class UiManager {
     private final Map<Player, UiScreen> screens = new HashMap<>();
     private Player clickingPlayer;
 
+    public void clear() {
+        var openScreens = new HashMap<>(screens);
+        screens.clear();
+        openScreens.forEach((player, screen) -> {
+            if (player.isOnline() && screen.isInventory(player.getOpenInventory().getTopInventory()))
+                player.closeInventory();
+        });
+    }
+
     public void onQuit(Player player) {
         screens.remove(player);
     }

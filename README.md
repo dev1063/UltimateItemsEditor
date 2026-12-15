@@ -11,6 +11,7 @@ Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, cre
 - [Rendimiento](#rendimiento)
 - [Consumibles, habilidades y reglas](#consumibles-habilidades-y-reglas)
 - [Copias de seguridad y traslado](#copias-de-seguridad-y-traslado)
+- [Recarga del plugin](#recarga-del-plugin)
 - [Comandos y permisos](#comandos-y-permisos)
 - [Archivos y estilos](#archivos-y-estilos)
 - [Solución de problemas](#solución-de-problemas)
@@ -75,7 +76,7 @@ Ejecuta `/ie language spanish` para seleccionar los mensajes en español. Los te
 ## Instalación y actualización
 
 1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-3.0.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+2. Coloca `UltimateItemsEditor-3.0.1.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
 El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de
@@ -104,7 +105,7 @@ Si vienes de **Item Editor 2**, retira su JAR para evitar el conflicto por `/ie`
 | `modules.rule-files` | `true` | Carga de reglas independientes en rules/. |
 | `modules.placeholderapi` | `true` | Sustituciones con PlaceholderAPI. |
 
-Consulta `/ie modules` para ver el estado actual. Usa TAB para elegir una de las 24 claves y guarda con `/ie modules editors.lore off` o `/ie modules consumables on`. Un asterisco indica ajustes pendientes. Reinicia el servidor para aplicarlos. Las pestañas desactivadas se ocultan.
+Consulta `/ie modules` para ver el estado actual. Usa TAB para elegir una de las 24 claves y guarda con `/ie modules editors.lore off` o `/ie modules consumables on`. Un asterisco indica ajustes pendientes. Ejecuta /ie reload para aplicarlos o reinicia el servidor. Las pestañas desactivadas se ocultan.
 
 Al actualizar a 2.3.1, se guarda una copia config-pre-2.3.1-*.bak antes de migrar las claves antiguas. Si cualquiera de los dos controles anteriores de consumibles estaba desactivado se conserva ese estado. Usa booleanos sin comillas.
 
@@ -525,6 +526,24 @@ Copia el archivo sin descomprimir en la misma carpeta del servidor destino. Usa 
 
 Usa solo copias propias de confianza. El archivo utiliza serialización Bukkit y requiere UltimateItemsEditor compatible y una versión de Minecraft compatible. Evita bajar de versión. Máximo 100 000 entradas y 128 MiB de registros antes de comprimir. La validación precede a la importación por lotes. No detengas el servidor durante el proceso.
 
+## Recarga del plugin
+
+Usa `/ie reload` para releer la configuración, aplicar los interruptores de módulos, reconstruir los núcleos y limpiar las cachés. El comando indica qué núcleos se recargaron, cuáles están apagados, y los errores o avisos que detectó. Las copias y escrituras en curso conservan su estado. Si el almacenamiento está ocupado, la recarga completa se rechaza hasta que acabe la operación.
+
+Usa `/ie per-reload <núcleo> [núcleo...]` para refrescar una parte concreta. También puedes separar IDs por comas. TAB muestra los nombres válidos. La recarga selectiva relee la configuración, pero los interruptores de módulos se aplican con `/ie reload`.
+
+| Ejemplo | Resultado |
+| --- | --- |
+| `/ie per-reload consumables custom-items` | Recarga premios y habilidades. Conserva el catálogo y las reglas de archivos. |
+| `/ie per-reload custom-enchantments rule-files` | Recarga el catálogo y las reglas de archivos. |
+| `/ie per-reload saved-items memory` | Relee los objetos y limpia las cachés y pantallas. Los cooldowns permanecen activos. |
+| `/ie per-reload textures` | Regenera el ZIP en segundo plano e informa de los modelos válidos y rechazados. |
+| `/ie per-reload templates language` | Relee las plantillas, los estilos y los mensajes, que comparten el mismo servicio. |
+
+La recarga completa cierra las pantallas antiguas y cancela las solicitudes de entrada por chat. Usa `/ie reopen` para continuar un borrador cuando su módulo siga activo. Si otro plugin registra botones en la instancia del menú, debe volver a registrarlos tras una recarga completa.
+
+`/ie version` muestra el software, la compilación real que devuelve el servidor, la versión API y Java.
+
 ## Comandos y permisos
 
 El permiso administrativo es **`ie.*`**. `/ie`, `/uie` y `/itemeditor` son alias de `/ultimateitemseditor`.
@@ -585,7 +604,7 @@ Las plantillas pueden conservar el lore original según `keep-item-lore`. Volver
 
 | Cambios | Cómo aplicarlos |
 | --- | --- |
-| Interruptores de módulos, categorías y conjuntos de armadura | Reinicia el servidor. |
+| Interruptores de módulos, categorías y conjuntos de armadura | /ie reload. |
 | Catálogo de encantamientos, reglas y adquisición | `/ie rules reload`. |
 | Plantillas, estilos y traducciones en disco | `/ie template reload` con las plantillas activas, o reinicia. |
 | Definiciones de premios y habilidades | `/ie consumable reload` o `/ie customitem reload`. Ambos gestores tienen un subcomando `errors`. |
@@ -598,7 +617,7 @@ Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 21**. Con
 mvn clean package
 ```
 
-El JAR se genera en `target/UltimateItemsEditor-3.0.0.jar`.
+El JAR se genera en `target/UltimateItemsEditor-3.0.1.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.

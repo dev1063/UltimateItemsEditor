@@ -27,6 +27,11 @@ import java.util.stream.Collectors;
 
 public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter {
 
+    private static final java.util.Set<String> RELOAD_IDS = java.util.Set.of(
+            "config", "language", "vanilla", "templates", "components", "memory", "saved-items",
+            "armor-sets", "textures", "triggers", "rule-files", "custom-commands",
+            "custom-items", "custom-enchantments", "consumables", "mythicmobs", "placeholderapi");
+
     private final at.dumphey.itemeditor.itemeditor.ItemEditor itemEditor;
     private final TemplateCommands templateCommands = new TemplateCommands();
     private final RuleCommands ruleCommands = new RuleCommands();
@@ -54,7 +59,9 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
             sender.sendMessage(itemEditor.getStyleService().getLang().prefixed("module-disabled", "%module%", disabled));
             return true;
         }
-        if (args[0].equalsIgnoreCase("textures")) {
+        if (args[0].equalsIgnoreCase("reload") || args[0].equalsIgnoreCase("per-reload")) {
+            reload(sender, args);
+        } else if (args[0].equalsIgnoreCase("textures")) {
             UltimateItemsEditor.getInstance().textures().command(sender, args, true);
         } else if (args[0].equalsIgnoreCase("backup") || args[0].equalsIgnoreCase("restore")) {
             archive(sender, args);
@@ -255,6 +262,12 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(Permissions.WILDCARD)) return java.util.Collections.emptyList();
+        if (args.length >= 2 && args[0].equalsIgnoreCase("per-reload")) {
+            java.util.Set<String> used = new java.util.HashSet<>();
+            for (int i = 1; i < args.length - 1; i++) used.add(args[i].toLowerCase(java.util.Locale.ROOT));
+            return RELOAD_IDS.stream().filter(id -> !used.contains(id)
+                    && id.startsWith(args[args.length - 1].toLowerCase(java.util.Locale.ROOT))).sorted().toList();
+        }
         if (args.length == 2 && itemEditor.modules().savedItems() && args[0].equalsIgnoreCase("backup"))
             return filterByString(java.util.Arrays.asList("create", "list"), args[1]);
         if (args.length == 2 && args[0].equalsIgnoreCase("textures") && itemEditor.modules().active("textures"))
@@ -295,7 +308,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }
         List<String> possibilities = new ArrayList<>();
         if (args.length == 1) {
-            java.util.Collections.addAll(possibilities, "help", "version", "modules", "list", "backup", "restore", "enchant", "textures");
+            java.util.Collections.addAll(possibilities, "help", "version", "modules", "list", "backup", "restore", "enchant", "textures", "reload", "per-reload");
             possibilities.add("give");
             possibilities.add("delete");
             possibilities.add("template");
@@ -427,9 +440,31 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }, storage.mainThreadExecutor());
     }
 
+    private void reload(CommandSender sender, String[] args) {
+        boolean all = args[0].equalsIgnoreCase("reload");
+        if ((all && args.length != 1) || (!all && args.length < 2)) {
+            sender.sendMessage(lang().msg("uie-reload-usage"));
+            return;
+        }
+        java.util.Set<String> selected = new java.util.LinkedHashSet<>();
+        for (int i = 1; i < args.length; i++) {
+            for (String part : args[i].split(",", -1)) {
+                String id = part.toLowerCase(java.util.Locale.ROOT);
+                if (!RELOAD_IDS.contains(id)) {
+                    sender.sendMessage(lang().prefixed("uie-reload-invalid", "%id%", id));
+                    return;
+                }
+                selected.add(id);
+            }
+        }
+        UltimateItemsEditor.getInstance().reloadModules(sender, selected, all);
+    }
+
     private void showVersion(CommandSender sender) {
-        sender.sendMessage(lang().prefixed("uie-version", "%version%",
-                UltimateItemsEditor.getInstance().getDescription().getVersion(), "%server%", Bukkit.getBukkitVersion()));
+        sender.sendMessage(lang().prefixed("uie-runtime-version",
+                "%version%", UltimateItemsEditor.getInstance().getDescription().getVersion(),
+                "%software%", Bukkit.getName(), "%build%", Bukkit.getVersion(),
+                "%api%", Bukkit.getBukkitVersion(), "%java%", System.getProperty("java.version")));
     }
 
     private void showModules(CommandSender sender, String[] args) {
@@ -491,6 +526,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         help(sender, "help", "", "uie-help-0", false);
         help(sender, "version", "", "uie-help-1", false);
         help(sender, "modules", "", "uie-help-2", false);
+        sender.sendMessage(lang().msg("uie-reload-usage"));
         help(sender, "edit", "", "uie-help-3", true);
         help(sender, "reopen", "", "uie-help-4", true);
         help(sender, "enchant", "", "enchant-command", true);
