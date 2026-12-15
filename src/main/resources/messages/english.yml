@@ -285,3 +285,7 @@ enchant-supply-invalid: "&7This supply cannot be used on the selected item."
 uie-runtime-version: "&ePlugin %version% &8| &f%software% %build% &8| &7API %api% &8| &7Java %java%"
 uie-reload-usage: "&e/ie reload &7· &e/ie per-reload <module> [...]"
 uie-reload-invalid: "&cUnknown module %id%. Use TAB to list names."
+
+module-disabled-live: "&cModule unavailable. Check &emodules.%module%&c and see /ie modules. Apply changes with /ie reload."
+modules-saved-live: "&aSaved in config.yml. Use &e/ie reload&a to apply changes."
+uie-modules-live: "&eCurrent state. &7() dependency · * pending /ie reload"

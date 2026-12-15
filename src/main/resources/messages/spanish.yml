@@ -369,3 +369,7 @@ enchant-supply-invalid: "&7No puedes aplicar este consumible al objeto seleccion
 uie-runtime-version: "&ePlugin %version% &8| &f%software% %build% &8| &7API %api% &8| &7Java %java%"
 uie-reload-usage: "&e/ie reload &7· &e/ie per-reload <núcleo> [...]"
 uie-reload-invalid: "&cNúcleo desconocido %id%. Usa TAB para ver los nombres."
+
+module-disabled-live: "&cNúcleo no disponible. Revisa &emodules.%module%&c y consulta /ie modules. Aplica cambios con /ie reload."
+modules-saved-live: "&aGuardado en config.yml. Usa &e/ie reload&a para aplicar el cambio."
+uie-modules-live: "&eEstado actual. &7() dependencia · * pendiente de /ie reload"

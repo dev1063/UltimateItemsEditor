@@ -56,7 +56,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }
         final String disabled = itemEditor.modules().disabledCommand(args[0], args.length > 1 ? args[1] : null);
         if (disabled != null) {
-            sender.sendMessage(itemEditor.getStyleService().getLang().prefixed("module-disabled", "%module%", disabled));
+            sender.sendMessage(itemEditor.getStyleService().getLang().prefixed("module-disabled-live", "%module%", disabled));
             return true;
         }
         if (args[0].equalsIgnoreCase("reload") || args[0].equalsIgnoreCase("per-reload")) {
@@ -480,11 +480,11 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
             if (args.length == 3) {
                 ModuleConfig.set(plugin.moduleFile(), id, args[2].matches("(?i)on|true"));
                 plugin.reloadConfig();
-                sender.sendMessage(lang().prefixed("modules-saved"));
+                sender.sendMessage(lang().prefixed("modules-saved-live"));
             }
             PluginModules next = new PluginModules(ModuleConfig.read(plugin.moduleFile()),
                     at.dumphey.itemeditor.compatibility.VersionUtils.hasModernItemApi());
-            sender.sendMessage(lang().prefixed("uie-modules"));
+            sender.sendMessage(lang().prefixed("uie-modules-live"));
             for (String key : ModuleConfig.KEYS) {
                 if (id != null && !id.equals(key)) continue;
                 boolean running = current.active(key);
@@ -503,6 +503,9 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
                 }
                 String line = (running ? "§aON  " : "§cOFF ") + "§f" + key;
                 if (!running && current.requested(key) && reason != null) line += " §7(" + reason + ")";
+                if ("API moderna".equals(reason) && next.requested(key)
+                        && at.dumphey.itemeditor.compatibility.VersionUtils.modernItemApiError() != null)
+                    line += " §7[" + at.dumphey.itemeditor.compatibility.VersionUtils.modernItemApiError() + "]";
                 if (current.requested(key) != next.requested(key) || current.active(key) != next.active(key))
                     line += " §e→ " + (next.active(key) ? "ON" : "OFF") + " *";
                 if (next.requested(key) && next.dependency(key) != null && !next.active(key)

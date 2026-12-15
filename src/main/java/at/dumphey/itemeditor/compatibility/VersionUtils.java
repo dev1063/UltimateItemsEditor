@@ -6,28 +6,34 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.inventory.meta.ItemMeta;
 
 public class VersionUtils {
-    private static final boolean MODERN_ITEM_API = detectModernItemApi();
+    private static final String MODERN_ITEM_API_ERROR = detectModernItemApiError();
 
     public static boolean hasModernItemApi() {
-        return MODERN_ITEM_API;
+        return MODERN_ITEM_API_ERROR == null;
     }
 
-    private static boolean detectModernItemApi() {
+    public static String modernItemApiError() {
+        return MODERN_ITEM_API_ERROR;
+    }
+
+    private static String detectModernItemApiError() {
         try {
             Class.forName("org.bukkit.inventory.view.AnvilView", false, ItemMeta.class.getClassLoader());
             Attribute.class.getField("MAX_HEALTH");
             ItemMeta.class.getMethod("setEnchantmentGlintOverride", Boolean.class);
-            ItemMeta.class.getMethod("getConsumable");
+            ItemMeta.class.getMethod("getCustomModelDataComponent");
+            ItemMeta.class.getMethod("getTool");
+            ItemMeta.class.getMethod("getFood");
             org.bukkit.Registry.class.getField("ATTRIBUTE");
-            return true;
+            return null;
         } catch (ReflectiveOperationException | LinkageError ex) {
-            return false;
+            return ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
         }
     }
 
     public static void ensureCorrectMinecraftVersion() {
-        UltimateItemsEditor.getInstance().getLogger().info("Bukkit " + Bukkit.getBukkitVersion()
-                + (MODERN_ITEM_API ? " | modern item API" : " | base item API"));
+        UltimateItemsEditor.getInstance().getLogger().info(Bukkit.getName() + " " + Bukkit.getVersion()
+                + (hasModernItemApi() ? " | modern item API" : " | missing modern API: " + modernItemApiError()));
     }
 
     public static Attribute maxHealthAttribute() {
