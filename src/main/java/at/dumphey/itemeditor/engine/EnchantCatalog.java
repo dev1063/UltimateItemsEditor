@@ -90,7 +90,7 @@ public final class EnchantCatalog {
 
     private void upgrade(File file, YamlConfiguration yaml) {
         final ConfigurationSection userEntries = yaml.getConfigurationSection("enchantments");
-        if (yaml.getInt("catalog-version") >= 4 || userEntries == null) {
+        if (yaml.getInt("catalog-version") >= 5 || userEntries == null) {
             return;
         }
         final YamlConfiguration bundled = new YamlConfiguration();
@@ -101,34 +101,45 @@ public final class EnchantCatalog {
             try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 bundled.load(reader);
             }
-            final ConfigurationSection defaults = bundled.getConfigurationSection("enchantments");
-            final boolean missingEntries = yaml.getInt("catalog-version") < 3;
-            for (String id : defaults.getKeys(false)) {
-                if (!userEntries.contains(id)) {
-                    if (missingEntries) userEntries.set(id, Cfg.plain(defaults.get(id)));
-                    continue;
-                }
-                final ConfigurationSection configured = userEntries.getConfigurationSection(id);
-                final ConfigurationSection original = defaults.getConfigurationSection(id);
-                if (configured == null || original == null) continue;
-                if (!configured.contains("rarity")) configured.set("rarity", original.get("rarity"));
-                if (!configured.contains("level-rarities")) {
-                    final ConfigurationSection configuredLevels = configured.getConfigurationSection("levels");
-                    final ConfigurationSection defaultLevels = original.getConfigurationSection("level-rarities");
-                    if (configuredLevels == null || defaultLevels == null) continue;
-                    final Map<String, Object> applicable = new LinkedHashMap<>();
-                    for (String level : defaultLevels.getKeys(false)) {
-                        if (configuredLevels.contains(level)) applicable.put(level, defaultLevels.get(level));
-                    }
-                    if (!applicable.isEmpty()) configured.set("level-rarities", applicable);
-                }
-            }
-            yaml.set("catalog-version", 4);
+            java.nio.file.Path backup = java.nio.file.Files.createTempFile(file.toPath().getParent(), "catalog-pre-v5-", ".bak");
+            java.nio.file.Files.copy(file.toPath(), backup, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            mergeDefaults(yaml, bundled);
             final Map<String, Object> raw = Cfg.map(Cfg.plain(yaml));
             DefinitionFiles.write(file, raw);
         } catch (Exception ex) {
             engine.addError(RESOURCE + " upgrade: " + ex.getMessage());
         }
+    }
+
+    static void mergeDefaults(YamlConfiguration yaml, YamlConfiguration bundled) {
+        final ConfigurationSection userEntries = yaml.getConfigurationSection("enchantments");
+        if (userEntries == null || yaml.getInt("catalog-version") >= 5) return;
+        final ConfigurationSection defaults = bundled.getConfigurationSection("enchantments");
+        final boolean missingEntries = yaml.getInt("catalog-version") < 3;
+        for (String id : defaults.getKeys(false)) {
+            if (!userEntries.contains(id)) {
+                if (missingEntries || defaults.getInt(id + ".introduced", 0) > yaml.getInt("catalog-version")) {
+                    userEntries.createSection(id, Cfg.map(Cfg.plain(defaults.get(id))));
+                }
+                continue;
+            }
+            if (yaml.getInt("catalog-version") >= 4) continue;
+            final ConfigurationSection configured = userEntries.getConfigurationSection(id);
+            final ConfigurationSection original = defaults.getConfigurationSection(id);
+            if (configured == null || original == null) continue;
+            if (!configured.contains("rarity")) configured.set("rarity", original.get("rarity"));
+            if (!configured.contains("level-rarities")) {
+                final ConfigurationSection configuredLevels = configured.getConfigurationSection("levels");
+                final ConfigurationSection defaultLevels = original.getConfigurationSection("level-rarities");
+                if (configuredLevels == null || defaultLevels == null) continue;
+                final Map<String, Object> applicable = new LinkedHashMap<>();
+                for (String level : defaultLevels.getKeys(false)) {
+                    if (configuredLevels.contains(level)) applicable.put(level, defaultLevels.get(level));
+                }
+                if (!applicable.isEmpty()) configured.set("level-rarities", applicable);
+            }
+        }
+        yaml.set("catalog-version", 5);
     }
 
     List<Rule> compile(ConfigurationSection yaml) {
@@ -163,6 +174,9 @@ public final class EnchantCatalog {
                     throw pc.child("level-rarities").error("expected a level-to-rarity map");
                 }
                 map.remove("name");
+                map.remove("introduced");
+                String description = String.valueOf(map.getOrDefault("description", ""));
+                map.remove("description");
                 java.util.Set<String> blocked = new java.util.HashSet<>();
                 Object values = map.remove("conflicts");
                 if (values != null) {
@@ -212,7 +226,7 @@ public final class EnchantCatalog {
                     alternateRule = RuleLoader.compile(engine, "catalog." + id + ".alternate", RESOURCE, map)
                             .withLevelActions(actions);
                 }
-                entries.put(id, new Entry(id, name, rarity, rarityByLevel, base));
+                entries.put(id, new Entry(id, name, description, rarity, rarityByLevel, base));
                 conflicts.put(id, blocked);
                 rules.add(base.withLevelActions(actions));
                 if (alternateRule != null) {
@@ -236,13 +250,15 @@ public final class EnchantCatalog {
     public static final class Entry {
         private final String id;
         private final String name;
+        private final String description;
         private final EnchantRarity rarity;
         private final EnchantRarity[] rarityByLevel;
         private final Rule rule;
 
-        Entry(String id, String name, EnchantRarity rarity, EnchantRarity[] rarityByLevel, Rule rule) {
+        Entry(String id, String name, String description, EnchantRarity rarity, EnchantRarity[] rarityByLevel, Rule rule) {
             this.id = id;
             this.name = name;
+            this.description = description;
             this.rarity = rarity;
             this.rarityByLevel = rarityByLevel;
             this.rule = rule;
@@ -255,6 +271,8 @@ public final class EnchantCatalog {
         public String name() {
             return name;
         }
+
+        public String description() { return description; }
 
         public int maxLevel() {
             return rarityByLevel.length - 1;

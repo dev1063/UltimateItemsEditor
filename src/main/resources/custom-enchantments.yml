@@ -4,7 +4,7 @@
 # Set enabled: false on an entry to disable it.
 # Each entry uses the same triggers, conditions and actions as rules.
 # Use consecutive levels starting at 1 (up to 16). Materials are required.
-catalog-version: 4
+catalog-version: 5
 enchantments:
   blood_pact:
     name: "Pacto de sangre"
@@ -863,3 +863,593 @@ enchantments:
       - chance: 20
     levels:
       '1': [{catalog-combat: execute}]
+
+  tide_lung:
+    name: "Pulmón de coral"
+    description: "Respira bajo el agua al sumergirte."
+    introduced: 5
+    rarity: uncommon
+    trigger: PERIODIC
+    slots: head
+    materials: ["LEATHER_HELMET", "CHAINMAIL_HELMET", "IRON_HELMET", "GOLDEN_HELMET", "DIAMOND_HELMET", "NETHERITE_HELMET", "TURTLE_HELMET"]
+    interval: 3s
+    conditions: [{"catalog-test": "submerged"}]
+    levels:
+      '1': [{"potion": {"effect": "water_breathing", "duration": "6s", "amplifier": 0, "target": "self"}}]
+
+  cave_sight:
+    name: "Pupila de cuarzo"
+    description: "Visión nocturna por debajo de Y 48."
+    introduced: 5
+    rarity: uncommon
+    trigger: PERIODIC
+    slots: head
+    materials: ["LEATHER_HELMET", "CHAINMAIL_HELMET", "IRON_HELMET", "GOLDEN_HELMET", "DIAMOND_HELMET", "NETHERITE_HELMET", "TURTLE_HELMET"]
+    interval: 3s
+    conditions: [{"compare": "y < 48"}]
+    levels:
+      '1': [{"potion": {"effect": "night_vision", "duration": "15s", "amplifier": 0, "target": "self"}}]
+
+  reef_runner:
+    name: "Estela de delfín"
+    description: "Nada más rápido bajo el agua."
+    introduced: 5
+    rarity: epic
+    trigger: PERIODIC
+    slots: feet
+    materials: ["LEATHER_BOOTS", "CHAINMAIL_BOOTS", "IRON_BOOTS", "GOLDEN_BOOTS", "DIAMOND_BOOTS", "NETHERITE_BOOTS"]
+    interval: 3s
+    conditions: [{"catalog-test": "submerged"}]
+    levels:
+      '1': [{"potion": {"effect": "dolphins_grace", "duration": "5s", "amplifier": 0, "target": "self"}}]
+
+  rain_stride:
+    name: "Paso de lluvia"
+    description: "Gana velocidad al correr con lluvia."
+    introduced: 5
+    rarity: common
+    trigger: PERIODIC
+    slots: legs
+    materials: ["LEATHER_LEGGINGS", "CHAINMAIL_LEGGINGS", "IRON_LEGGINGS", "GOLDEN_LEGGINGS", "DIAMOND_LEGGINGS", "NETHERITE_LEGGINGS"]
+    interval: 3s
+    conditions: [{"catalog-test": "rain"}, {"sprinting": true}]
+    levels:
+      '1': [{"potion": {"effect": "speed", "duration": "5s", "amplifier": 0, "target": "self"}}]
+
+  midnight_veil:
+    name: "Velo lunar"
+    description: "Invisibilidad al agacharte de noche."
+    introduced: 5
+    rarity: legendary
+    trigger: PERIODIC
+    slots: chest
+    materials: ["LEATHER_CHESTPLATE", "CHAINMAIL_CHESTPLATE", "IRON_CHESTPLATE", "GOLDEN_CHESTPLATE", "DIAMOND_CHESTPLATE", "NETHERITE_CHESTPLATE"]
+    interval: 3s
+    conditions: [{"time": "night"}, {"sneaking": true}]
+    levels:
+      '1': [{"potion": {"effect": "invisibility", "duration": "4s", "amplifier": 0, "target": "self"}}]
+
+  trail_rations:
+    name: "Alforjas"
+    description: "Recupera comida si tienes 8 puntos o menos."
+    introduced: 5
+    rarity: rare
+    trigger: PERIODIC
+    slots: legs
+    materials: ["LEATHER_LEGGINGS", "CHAINMAIL_LEGGINGS", "IRON_LEGGINGS", "GOLDEN_LEGGINGS", "DIAMOND_LEGGINGS", "NETHERITE_LEGGINGS"]
+    interval: 3s
+    cooldown: 30s
+    conditions: [{"compare": "food <= 8"}]
+    levels:
+      '1': [{"feed": 1}]
+      '2': [{"feed": 2}]
+      '3': [{"feed": 3}]
+
+  sun_mender:
+    name: "Sol de primavera"
+    description: "Recupera vida de día con hambre llena."
+    introduced: 5
+    rarity: epic
+    trigger: PERIODIC
+    slots: head
+    materials: ["LEATHER_HELMET", "CHAINMAIL_HELMET", "IRON_HELMET", "GOLDEN_HELMET", "DIAMOND_HELMET", "NETHERITE_HELMET", "TURTLE_HELMET"]
+    interval: 3s
+    cooldown: 18s
+    conditions: [{"time": "day"}, {"compare": "food >= 20"}, {"compare": "health < 16"}]
+    levels:
+      '1': [{"heal": 1}]
+      '2': [{"heal": 2}]
+      '3': [{"heal": 3}]
+
+  deep_focus:
+    name: "Veta profunda"
+    description: "Prisa minera al excavar bajo Y 0."
+    introduced: 5
+    rarity: uncommon
+    trigger: PERIODIC
+    slots: hand
+    materials: ["WOODEN_PICKAXE", "STONE_PICKAXE", "IRON_PICKAXE", "GOLDEN_PICKAXE", "DIAMOND_PICKAXE", "NETHERITE_PICKAXE"]
+    interval: 3s
+    conditions: [{"compare": "y < 0"}]
+    levels:
+      '1': [{"potion": {"effect": "haste", "duration": "5s", "amplifier": 0, "target": "self"}}]
+
+  high_wind:
+    name: "Cumbre"
+    description: "Caída lenta al agacharte sobre Y 110."
+    introduced: 5
+    rarity: rare
+    trigger: PERIODIC
+    slots: feet
+    materials: ["LEATHER_BOOTS", "CHAINMAIL_BOOTS", "IRON_BOOTS", "GOLDEN_BOOTS", "DIAMOND_BOOTS", "NETHERITE_BOOTS"]
+    interval: 3s
+    conditions: [{"compare": "y > 110"}, {"sneaking": true}]
+    levels:
+      '1': [{"potion": {"effect": "slow_falling", "duration": "4s", "amplifier": 0, "target": "self"}}]
+
+  blast_shell:
+    name: "Coraza sísmica"
+    description: "Reduce daño de explosiones."
+    introduced: 5
+    rarity: rare
+    trigger: INJURY
+    slots: chest
+    materials: ["LEATHER_CHESTPLATE", "CHAINMAIL_CHESTPLATE", "IRON_CHESTPLATE", "GOLDEN_CHESTPLATE", "DIAMOND_CHESTPLATE", "NETHERITE_CHESTPLATE"]
+    conditions: [{"compare": "damage > 0"}, {"catalog-test": "explosion"}]
+    levels:
+      '1': [{"set-damage": {"multiply": 0.85}}]
+      '2': [{"set-damage": {"multiply": 0.7}}]
+      '3': [{"set-damage": {"multiply": 0.55}}]
+
+  snow_hide:
+    name: "Piel polar"
+    description: "Reduce daño por congelación."
+    introduced: 5
+    rarity: rare
+    trigger: INJURY
+    slots: legs
+    materials: ["LEATHER_LEGGINGS", "CHAINMAIL_LEGGINGS", "IRON_LEGGINGS", "GOLDEN_LEGGINGS", "DIAMOND_LEGGINGS", "NETHERITE_LEGGINGS"]
+    conditions: [{"compare": "damage > 0"}, {"catalog-test": "freeze"}]
+    levels:
+      '1': [{"set-damage": {"multiply": 0.85}}]
+      '2': [{"set-damage": {"multiply": 0.7}}]
+      '3': [{"set-damage": {"multiply": 0.55}}]
+
+  lava_tread:
+    name: "Suela volcánica"
+    description: "Reduce daño por lava."
+    introduced: 5
+    rarity: rare
+    trigger: INJURY
+    slots: feet
+    materials: ["LEATHER_BOOTS", "CHAINMAIL_BOOTS", "IRON_BOOTS", "GOLDEN_BOOTS", "DIAMOND_BOOTS", "NETHERITE_BOOTS"]
+    conditions: [{"compare": "damage > 0"}, {"catalog-test": "lava"}]
+    levels:
+      '1': [{"set-damage": {"multiply": 0.85}}]
+      '2': [{"set-damage": {"multiply": 0.7}}]
+      '3': [{"set-damage": {"multiply": 0.55}}]
+
+  soft_landing:
+    name: "Pluma de nube"
+    description: "Reduce daño de caída."
+    introduced: 5
+    rarity: rare
+    trigger: INJURY
+    slots: feet
+    materials: ["LEATHER_BOOTS", "CHAINMAIL_BOOTS", "IRON_BOOTS", "GOLDEN_BOOTS", "DIAMOND_BOOTS", "NETHERITE_BOOTS"]
+    conditions: [{"compare": "damage > 0"}, {"catalog-test": "fall"}]
+    levels:
+      '1': [{"set-damage": {"multiply": 0.85}}]
+      '2': [{"set-damage": {"multiply": 0.7}}]
+      '3': [{"set-damage": {"multiply": 0.55}}]
+
+  last_breath:
+    name: "Última burbuja"
+    description: "Reduce daño por ahogamiento."
+    introduced: 5
+    rarity: rare
+    trigger: INJURY
+    slots: head
+    materials: ["LEATHER_HELMET", "CHAINMAIL_HELMET", "IRON_HELMET", "GOLDEN_HELMET", "DIAMOND_HELMET", "NETHERITE_HELMET", "TURTLE_HELMET"]
+    conditions: [{"compare": "damage > 0"}, {"catalog-test": "drown"}]
+    levels:
+      '1': [{"set-damage": {"multiply": 0.85}}]
+      '2': [{"set-damage": {"multiply": 0.7}}]
+      '3': [{"set-damage": {"multiply": 0.55}}]
+
+  wing_brace:
+    name: "Quilla aérea"
+    description: "Reduce daño al chocar en vuelo."
+    introduced: 5
+    rarity: rare
+    trigger: INJURY
+    slots: chest
+    materials: ["ELYTRA"]
+    conditions: [{"compare": "damage > 0"}, {"catalog-test": "wall"}]
+    levels:
+      '1': [{"set-damage": {"multiply": 0.85}}]
+      '2': [{"set-damage": {"multiply": 0.7}}]
+      '3': [{"set-damage": {"multiply": 0.55}}]
+
+  storm_ground:
+    name: "Pararrayos"
+    description: "Reduce daño por rayos."
+    introduced: 5
+    rarity: rare
+    trigger: INJURY
+    slots: head
+    materials: ["LEATHER_HELMET", "CHAINMAIL_HELMET", "IRON_HELMET", "GOLDEN_HELMET", "DIAMOND_HELMET", "NETHERITE_HELMET", "TURTLE_HELMET"]
+    conditions: [{"compare": "damage > 0"}, {"catalog-test": "lightning"}]
+    levels:
+      '1': [{"set-damage": {"multiply": 0.85}}]
+      '2': [{"set-damage": {"multiply": 0.7}}]
+      '3': [{"set-damage": {"multiply": 0.55}}]
+
+  smoke_escape:
+    name: "Cortina de humo"
+    description: "Al recibir daño con poca vida te vuelves invisible."
+    introduced: 5
+    rarity: epic
+    trigger: DEFEND
+    slots: legs
+    materials: ["LEATHER_LEGGINGS", "CHAINMAIL_LEGGINGS", "IRON_LEGGINGS", "GOLDEN_LEGGINGS", "DIAMOND_LEGGINGS", "NETHERITE_LEGGINGS"]
+    cooldown: 35s
+    conditions: [{"compare": "damage > 0"}, {"compare": "health <= 8"}]
+    levels:
+      '1': [{"potion": {"effect": "invisibility", "duration": "2s", "amplifier": 0, "target": "self"}}]
+      '2': [{"potion": {"effect": "invisibility", "duration": "3s", "amplifier": 0, "target": "self"}}]
+      '3': [{"potion": {"effect": "invisibility", "duration": "4s", "amplifier": 0, "target": "self"}}]
+
+  ember_skin:
+    name: "Escamas ígneas"
+    description: "Resistencia al fuego al sufrir quemaduras."
+    introduced: 5
+    rarity: epic
+    trigger: INJURY
+    slots: chest
+    materials: ["LEATHER_CHESTPLATE", "CHAINMAIL_CHESTPLATE", "IRON_CHESTPLATE", "GOLDEN_CHESTPLATE", "DIAMOND_CHESTPLATE", "NETHERITE_CHESTPLATE"]
+    cooldown: 24s
+    conditions: [{"compare": "damage > 0"}, {"catalog-test": "burning"}]
+    levels:
+      '1': [{"potion": {"effect": "fire_resistance", "duration": "3s", "amplifier": 0, "target": "self"}}]
+      '2': [{"potion": {"effect": "fire_resistance", "duration": "5s", "amplifier": 0, "target": "self"}}]
+      '3': [{"potion": {"effect": "fire_resistance", "duration": "8s", "amplifier": 0, "target": "self"}}]
+
+  arrow_rush:
+    name: "Evasión"
+    description: "Acelera al recibir un proyectil."
+    introduced: 5
+    rarity: rare
+    trigger: INJURY
+    slots: feet
+    materials: ["LEATHER_BOOTS", "CHAINMAIL_BOOTS", "IRON_BOOTS", "GOLDEN_BOOTS", "DIAMOND_BOOTS", "NETHERITE_BOOTS"]
+    cooldown: 12s
+    conditions: [{"compare": "damage > 0"}, {"catalog-test": "projectile"}]
+    levels:
+      '1': [{"potion": {"effect": "speed", "duration": "3s", "amplifier": 0, "target": "self"}}]
+      '2': [{"potion": {"effect": "speed", "duration": "5s", "amplifier": 0, "target": "self"}}]
+      '3': [{"potion": {"effect": "speed", "duration": "7s", "amplifier": 0, "target": "self"}}]
+
+  last_stand:
+    name: "Último bastión"
+    description: "Resistencia al recibir un golpe con poca vida."
+    introduced: 5
+    rarity: legendary
+    trigger: DEFEND
+    slots: chest
+    materials: ["LEATHER_CHESTPLATE", "CHAINMAIL_CHESTPLATE", "IRON_CHESTPLATE", "GOLDEN_CHESTPLATE", "DIAMOND_CHESTPLATE", "NETHERITE_CHESTPLATE"]
+    cooldown: 28s
+    conditions: [{"compare": "damage > 0"}, {"compare": "health <= 8"}]
+    levels:
+      '1': [{"potion": {"effect": "resistance", "duration": "2s", "amplifier": 0, "target": "self"}}]
+      '2': [{"potion": {"effect": "resistance", "duration": "3s", "amplifier": 0, "target": "self"}}]
+      '3': [{"potion": {"effect": "resistance", "duration": "4s", "amplifier": 0, "target": "self"}}]
+
+  thorn_curse:
+    name: "Espina marchita"
+    description: "20 % de debilitar al atacante cuerpo a cuerpo."
+    introduced: 5
+    rarity: rare
+    trigger: DEFEND
+    slots: legs
+    materials: ["LEATHER_LEGGINGS", "CHAINMAIL_LEGGINGS", "IRON_LEGGINGS", "GOLDEN_LEGGINGS", "DIAMOND_LEGGINGS", "NETHERITE_LEGGINGS"]
+    cooldown: 10s
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"chance": 20}]
+    levels:
+      '1': [{"potion": {"effect": "weakness", "duration": "2s", "amplifier": 0, "target": "target"}}]
+      '2': [{"potion": {"effect": "weakness", "duration": "3s", "amplifier": 0, "target": "target"}}]
+      '3': [{"potion": {"effect": "weakness", "duration": "4s", "amplifier": 0, "target": "target"}}]
+
+  drain_edge:
+    name: "Sangría vital"
+    description: "Recupera un porcentaje del daño infligido."
+    introduced: 5
+    rarity: legendary
+    trigger: ATTACK
+    slots: hand
+    materials: ["WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "GOLDEN_SWORD", "DIAMOND_SWORD", "NETHERITE_SWORD"]
+    cooldown: 4s
+    conflicts: ["blood_pact"]
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}]
+    levels:
+      '1': [{"lifesteal": 8}]
+      '2': [{"lifesteal": 12}]
+      '3': [{"lifesteal": 16}]
+
+  hunger_fang:
+    name: "Colmillo voraz"
+    description: "15 % de causar hambre a otro jugador."
+    introduced: 5
+    rarity: rare
+    trigger: ATTACK
+    slots: hand
+    materials: ["WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "GOLDEN_SWORD", "DIAMOND_SWORD", "NETHERITE_SWORD"]
+    cooldown: 10s
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"target-player": true}, {"chance": 15}]
+    levels:
+      '1': [{"potion": {"effect": "hunger", "duration": "4s", "amplifier": 0, "target": "target"}}]
+      '2': [{"potion": {"effect": "hunger", "duration": "6s", "amplifier": 0, "target": "target"}}]
+      '3': [{"potion": {"effect": "hunger", "duration": "8s", "amplifier": 0, "target": "target"}}]
+
+  soul_rot:
+    name: "Putrefacción"
+    description: "12 % de aplicar Wither en combate."
+    introduced: 5
+    rarity: epic
+    trigger: ATTACK
+    slots: hand
+    materials: ["WOODEN_AXE", "STONE_AXE", "IRON_AXE", "GOLDEN_AXE", "DIAMOND_AXE", "NETHERITE_AXE"]
+    cooldown: 12s
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"chance": 12}]
+    levels:
+      '1': [{"potion": {"effect": "wither", "duration": "3s", "amplifier": 0, "target": "target"}}]
+      '2': [{"potion": {"effect": "wither", "duration": "4s", "amplifier": 0, "target": "target"}}]
+      '3': [{"potion": {"effect": "wither", "duration": "5s", "amplifier": 0, "target": "target"}}]
+
+  expose:
+    name: "Marca de caza"
+    description: "Ilumina brevemente al objetivo golpeado."
+    introduced: 5
+    rarity: uncommon
+    trigger: ATTACK
+    slots: hand
+    materials: ["MACE"]
+    cooldown: 12s
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}]
+    levels:
+      '1': [{"potion": {"effect": "glowing", "duration": "4s", "amplifier": 0, "target": "target"}}]
+      '2': [{"potion": {"effect": "glowing", "duration": "7s", "amplifier": 0, "target": "target"}}]
+      '3': [{"potion": {"effect": "glowing", "duration": "10s", "amplifier": 0, "target": "target"}}]
+
+  heavy_blow:
+    name: "Golpe de plomo"
+    description: "20 % de causar fatiga minera."
+    introduced: 5
+    rarity: rare
+    trigger: ATTACK
+    slots: hand
+    materials: ["MACE"]
+    cooldown: 8s
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"chance": 20}]
+    levels:
+      '1': [{"potion": {"effect": "mining_fatigue", "duration": "2s", "amplifier": 0, "target": "target"}}]
+      '2': [{"potion": {"effect": "mining_fatigue", "duration": "3s", "amplifier": 0, "target": "target"}}]
+      '3': [{"potion": {"effect": "mining_fatigue", "duration": "4s", "amplifier": 0, "target": "target"}}]
+
+  nether_hunt:
+    name: "Cazador infernal"
+    description: "Más daño a blazes, piglins y cubos de magma."
+    introduced: 5
+    rarity: uncommon
+    trigger: ATTACK
+    slots: hand
+    materials: ["WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "GOLDEN_SWORD", "DIAMOND_SWORD", "NETHERITE_SWORD"]
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"target-type": ["BLAZE", "PIGLIN", "PIGLIN_BRUTE", "MAGMA_CUBE"]}]
+    levels:
+      '1': [{"set-damage": {"multiply": 1.1}}]
+      '2': [{"set-damage": {"multiply": 1.2}}]
+      '3': [{"set-damage": {"multiply": 1.3}}]
+
+  bone_split:
+    name: "Astilla ósea"
+    description: "Más daño a esqueletos y variantes."
+    introduced: 5
+    rarity: uncommon
+    trigger: ATTACK
+    slots: hand
+    materials: ["WOODEN_AXE", "STONE_AXE", "IRON_AXE", "GOLDEN_AXE", "DIAMOND_AXE", "NETHERITE_AXE"]
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"target-type": ["SKELETON", "STRAY", "WITHER_SKELETON", "BOGGED"]}]
+    levels:
+      '1': [{"set-damage": {"multiply": 1.1}}]
+      '2': [{"set-damage": {"multiply": 1.2}}]
+      '3': [{"set-damage": {"multiply": 1.3}}]
+
+  ocean_hunt:
+    name: "Azote abisal"
+    description: "Más daño cuerpo a cuerpo a guardianes y ahogados."
+    introduced: 5
+    rarity: uncommon
+    trigger: ATTACK
+    slots: hand
+    materials: ["TRIDENT"]
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"target-type": ["GUARDIAN", "ELDER_GUARDIAN", "DROWNED"]}]
+    levels:
+      '1': [{"set-damage": {"multiply": 1.1}}]
+      '2': [{"set-damage": {"multiply": 1.2}}]
+      '3': [{"set-damage": {"multiply": 1.3}}]
+
+  raid_breaker:
+    name: "Fin del asedio"
+    description: "Más daño contra invasores de aldeas."
+    introduced: 5
+    rarity: uncommon
+    trigger: ATTACK
+    slots: hand
+    materials: ["WOODEN_AXE", "STONE_AXE", "IRON_AXE", "GOLDEN_AXE", "DIAMOND_AXE", "NETHERITE_AXE"]
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"target-type": ["PILLAGER", "VINDICATOR", "EVOKER", "RAVAGER", "WITCH"]}]
+    levels:
+      '1': [{"set-damage": {"multiply": 1.1}}]
+      '2': [{"set-damage": {"multiply": 1.2}}]
+      '3': [{"set-damage": {"multiply": 1.3}}]
+
+  soul_scholar:
+    name: "Sabio de almas"
+    description: "Aumenta la experiencia de criaturas abatidas."
+    introduced: 5
+    rarity: epic
+    trigger: KILL
+    slots: hand
+    materials: ["WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "GOLDEN_SWORD", "DIAMOND_SWORD", "NETHERITE_SWORD"]
+    conditions: [{"target-player": false}]
+    levels:
+      '1': [{"catalog-exp": 1.25}]
+      '2': [{"catalog-exp": 1.5}]
+      '3': [{"catalog-exp": 2}]
+
+  battle_meal:
+    name: "Festín de batalla"
+    description: "Recupera comida tras una baja."
+    introduced: 5
+    rarity: uncommon
+    trigger: KILL
+    slots: hand
+    materials: ["WOODEN_AXE", "STONE_AXE", "IRON_AXE", "GOLDEN_AXE", "DIAMOND_AXE", "NETHERITE_AXE"]
+    cooldown: 6s
+    conditions: [{"compare": "food < 20"}]
+    levels:
+      '1': [{"feed": 2}]
+      '2': [{"feed": 3}]
+      '3': [{"feed": 4}]
+
+  pursuit:
+    name: "Persecución"
+    description: "Gana velocidad tras una baja de jugador."
+    introduced: 5
+    rarity: rare
+    trigger: KILL
+    slots: hand
+    materials: ["WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "GOLDEN_SWORD", "DIAMOND_SWORD", "NETHERITE_SWORD"]
+    cooldown: 12s
+    conditions: [{"target-player": true}]
+    levels:
+      '1': [{"potion": {"effect": "speed", "duration": "3s", "amplifier": 0, "target": "self"}}]
+      '2': [{"potion": {"effect": "speed", "duration": "5s", "amplifier": 0, "target": "self"}}]
+      '3': [{"potion": {"effect": "speed", "duration": "7s", "amplifier": 0, "target": "self"}}]
+
+  second_wind:
+    name: "Segundo aliento"
+    description: "Regeneración al abatir una criatura."
+    introduced: 5
+    rarity: epic
+    trigger: KILL
+    slots: hand
+    materials: ["MACE"]
+    cooldown: 12s
+    conditions: [{"target-player": false}]
+    levels:
+      '1': [{"potion": {"effect": "regeneration", "duration": "3s", "amplifier": 0, "target": "self"}}]
+      '2': [{"potion": {"effect": "regeneration", "duration": "5s", "amplifier": 0, "target": "self"}}]
+      '3': [{"potion": {"effect": "regeneration", "duration": "7s", "amplifier": 0, "target": "self"}}]
+
+  angler_wisdom:
+    name: "Sabiduría del río"
+    description: "Multiplica la experiencia al pescar."
+    introduced: 5
+    rarity: uncommon
+    trigger: FISH_CATCH
+    slots: hands
+    materials: ["FISHING_ROD"]
+    levels:
+      '1': [{"catalog-exp": 1.5}]
+      '2': [{"catalog-exp": 2}]
+      '3': [{"catalog-exp": 2.5}]
+
+  fresh_catch:
+    name: "Pesca fresca"
+    description: "Recupera comida con cada captura."
+    introduced: 5
+    rarity: common
+    trigger: FISH_CATCH
+    slots: hands
+    materials: ["FISHING_ROD"]
+    cooldown: 5s
+    conditions: [{"compare": "food < 20"}]
+    levels:
+      '1': [{"feed": 1}]
+      '2': [{"feed": 2}]
+      '3': [{"feed": 3}]
+
+  ice_hook:
+    name: "Anzuelo glacial"
+    description: "Ralentiza a la criatura enganchada."
+    introduced: 5
+    rarity: rare
+    trigger: FISH_HOOK
+    slots: hands
+    materials: ["FISHING_ROD"]
+    cooldown: 8s
+    conditions: [{"catalog-test": "living-target"}]
+    levels:
+      '1': [{"potion": {"effect": "slowness", "duration": "2s", "amplifier": 0, "target": "target"}}]
+      '2': [{"potion": {"effect": "slowness", "duration": "3s", "amplifier": 0, "target": "target"}}]
+      '3': [{"potion": {"effect": "slowness", "duration": "4s", "amplifier": 0, "target": "target"}}]
+
+  harvest_step:
+    name: "Segador veloz"
+    description: "Velocidad al cosechar cultivos maduros."
+    introduced: 5
+    rarity: common
+    trigger: BLOCK_BREAK
+    slots: hand
+    materials: ["WOODEN_HOE", "STONE_HOE", "IRON_HOE", "GOLDEN_HOE", "DIAMOND_HOE", "NETHERITE_HOE"]
+    cooldown: 10s
+    conditions: [{"catalog-test": "ripe"}]
+    levels:
+      '1': [{"potion": {"effect": "speed", "duration": "3s", "amplifier": 0, "target": "self"}}]
+      '2': [{"potion": {"effect": "speed", "duration": "5s", "amplifier": 0, "target": "self"}}]
+      '3': [{"potion": {"effect": "speed", "duration": "7s", "amplifier": 0, "target": "self"}}]
+
+  harvest_meal:
+    name: "Pan del campo"
+    description: "15 % de recuperar comida al cosechar."
+    introduced: 5
+    rarity: uncommon
+    trigger: BLOCK_BREAK
+    slots: hand
+    materials: ["WOODEN_HOE", "STONE_HOE", "IRON_HOE", "GOLDEN_HOE", "DIAMOND_HOE", "NETHERITE_HOE"]
+    cooldown: 8s
+    conditions: [{"catalog-test": "ripe"}, {"compare": "food < 20"}, {"chance": 15}]
+    levels:
+      '1': [{"feed": 1}]
+      '2': [{"feed": 2}]
+      '3': [{"feed": 3}]
+
+  sand_storm:
+    name: "Tormenta de arena"
+    description: "Prisa al excavar arena o grava."
+    introduced: 5
+    rarity: common
+    trigger: BLOCK_BREAK
+    slots: hand
+    materials: ["WOODEN_SHOVEL", "STONE_SHOVEL", "IRON_SHOVEL", "GOLDEN_SHOVEL", "DIAMOND_SHOVEL", "NETHERITE_SHOVEL"]
+    cooldown: 12s
+    conditions: [{"block-type": ["SAND", "RED_SAND", "GRAVEL"]}]
+    levels:
+      '1': [{"potion": {"effect": "haste", "duration": "4s", "amplifier": 0, "target": "self"}}]
+      '2': [{"potion": {"effect": "haste", "duration": "7s", "amplifier": 0, "target": "self"}}]
+      '3': [{"potion": {"effect": "haste", "duration": "10s", "amplifier": 0, "target": "self"}}]
+
+  crystal_guard:
+    name: "Geoda protectora"
+    description: "Absorción al extraer diamante o esmeralda."
+    introduced: 5
+    rarity: epic
+    trigger: BLOCK_BREAK
+    slots: hand
+    materials: ["WOODEN_PICKAXE", "STONE_PICKAXE", "IRON_PICKAXE", "GOLDEN_PICKAXE", "DIAMOND_PICKAXE", "NETHERITE_PICKAXE"]
+    cooldown: 30s
+    conditions: [{"block-type": ["DIAMOND_ORE", "DEEPSLATE_DIAMOND_ORE", "EMERALD_ORE", "DEEPSLATE_EMERALD_ORE"]}]
+    levels:
+      '1': [{"potion": {"effect": "absorption", "duration": "5s", "amplifier": 0, "target": "self"}}]
+      '2': [{"potion": {"effect": "absorption", "duration": "8s", "amplifier": 0, "target": "self"}}]
+      '3': [{"potion": {"effect": "absorption", "duration": "12s", "amplifier": 0, "target": "self"}}]

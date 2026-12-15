@@ -8,7 +8,7 @@ Copia el archivo sin descomprimir en la misma carpeta del servidor destino. Usa 
 
 Usa solo copias propias de confianza. El archivo utiliza serialización Bukkit y requiere UltimateItemsEditor compatible y una versión de Minecraft compatible. Evita bajar de versión. Máximo 100 000 entradas y 128 MiB de registros antes de comprimir. La validación precede a la importación por lotes. No detengas el servidor durante el proceso.
 
-Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, crear consumibles y habilidades, y aplicar **59 encantamientos personalizados**. El editor se abre con `/ie edit`. Basado en Item Editor 2 de Dumphey.
+Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, crear consumibles y habilidades, y aplicar **100 encantamientos personalizados**. El editor se abre con `/ie edit`. Basado en Item Editor 2 de Dumphey.
 
 - [Instalación y actualización](#instalación-y-actualización)
 - [Módulos y menús](#módulos-y-menús)
@@ -23,7 +23,7 @@ Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, cre
 ## Instalación y actualización
 
 1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-2.4.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+2. Coloca `UltimateItemsEditor-2.5.0.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
 El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de
@@ -109,6 +109,8 @@ durante el segundo, repartiendo jugadores entre ticks.
 
 ## Encantamientos personalizados
 
+En 2.5.0 el catálogo v5 añade 41 encantamientos. Al cargar un catálogo v4 se guarda una copia catalog-pre-v5-*.bak y solo se añaden identificadores nuevos que falten. Se mantienen los cambios locales y las bajas anteriores. Cada entrada nueva admite `enabled: false` y `description`. Usa `/ie rules reload` y `/ie rules errors` tras editar el YAML. FISH_CATCH se activa al recoger una captura y FISH_HOOK al enganchar una entidad.
+
 En 2.3.0 el catálogo muestra el nombre gris y el nivel en números romanos al principio del lore. El nivel único se omite. Los efectos siguen dependiendo de los datos persistentes del objeto y del motor de reglas. El brillo respeta una preferencia explícita previa.
 
 - Usa `/ie tag enchant blood_pact 2` con una espada y `/ie tag enchant blood_pact 0` para quitarlo. TAB sugiere IDs y niveles.
@@ -123,7 +125,7 @@ En 2.3.0 el catálogo muestra el nombre gris y el nivel en números romanos al p
 El [catálogo configurable](src/main/resources/custom-enchantments.yml) define los nombres, materiales, ranuras, activadores, probabilidades, cooldowns y niveles. Cada entrada acepta hasta 16 niveles consecutivos desde el nivel 1. Usa `enabled: false` para desactivar una entrada, `/ie rules reload` para recargar y `/ie rules errors` para revisar entradas inválidas.
 
 <details>
-<summary>Ver los 59 encantamientos y sus identificadores</summary>
+<summary>Ver los 100 encantamientos y sus identificadores</summary>
 
 | Encantamiento | ID | Rareza base | Niveles | Efecto |
 | --- | --- | --- | ---: | --- |
@@ -186,6 +188,47 @@ El [catálogo configurable](src/main/resources/custom-enchantments.yml) define l
 | **Renacer del Fénix** | `revive` | Legendario | 3 | La armadura puede evitar un golpe letal y recuperar salud. |
 | **Alas del Vendaval** | `glide_boost` | Épico | 3 | Impulsa los élitros con clic derecho mientras planeas. |
 | **Sentencia Final** | `critical_finish` | Legendario | 1 | Puede infligir un golpe de remate a un objetivo con menos de 5 puntos de vida. |
+| **Pulmón de coral** | `tide_lung` | Poco común | 1 | Respira bajo el agua al sumergirte. |
+| **Pupila de cuarzo** | `cave_sight` | Poco común | 1 | Visión nocturna por debajo de Y 48. |
+| **Estela de delfín** | `reef_runner` | Épico | 1 | Nada más rápido bajo el agua. |
+| **Paso de lluvia** | `rain_stride` | Común | 1 | Gana velocidad al correr con lluvia. |
+| **Velo lunar** | `midnight_veil` | Legendario | 1 | Invisibilidad al agacharte de noche. |
+| **Alforjas** | `trail_rations` | Raro | 3 | Recupera comida si tienes 8 puntos o menos. |
+| **Sol de primavera** | `sun_mender` | Épico | 3 | Recupera vida de día con hambre llena. |
+| **Veta profunda** | `deep_focus` | Poco común | 1 | Prisa minera al excavar bajo Y 0. |
+| **Cumbre** | `high_wind` | Raro | 1 | Caída lenta al agacharte sobre Y 110. |
+| **Coraza sísmica** | `blast_shell` | Raro | 3 | Reduce daño de explosiones. |
+| **Piel polar** | `snow_hide` | Raro | 3 | Reduce daño por congelación. |
+| **Suela volcánica** | `lava_tread` | Raro | 3 | Reduce daño por lava. |
+| **Pluma de nube** | `soft_landing` | Raro | 3 | Reduce daño de caída. |
+| **Última burbuja** | `last_breath` | Raro | 3 | Reduce daño por ahogamiento. |
+| **Quilla aérea** | `wing_brace` | Raro | 3 | Reduce daño al chocar en vuelo. |
+| **Pararrayos** | `storm_ground` | Raro | 3 | Reduce daño por rayos. |
+| **Cortina de humo** | `smoke_escape` | Épico | 3 | Al recibir daño con poca vida te vuelves invisible. |
+| **Escamas ígneas** | `ember_skin` | Épico | 3 | Resistencia al fuego al sufrir quemaduras. |
+| **Evasión** | `arrow_rush` | Raro | 3 | Acelera al recibir un proyectil. |
+| **Último bastión** | `last_stand` | Legendario | 3 | Resistencia al recibir un golpe con poca vida. |
+| **Espina marchita** | `thorn_curse` | Raro | 3 | 20 % de debilitar al atacante cuerpo a cuerpo. |
+| **Sangría vital** | `drain_edge` | Legendario | 3 | Recupera un porcentaje del daño infligido. |
+| **Colmillo voraz** | `hunger_fang` | Raro | 3 | 15 % de causar hambre a otro jugador. |
+| **Putrefacción** | `soul_rot` | Épico | 3 | 12 % de aplicar Wither en combate. |
+| **Marca de caza** | `expose` | Poco común | 3 | Ilumina brevemente al objetivo golpeado. |
+| **Golpe de plomo** | `heavy_blow` | Raro | 3 | 20 % de causar fatiga minera. |
+| **Cazador infernal** | `nether_hunt` | Poco común | 3 | Más daño a blazes, piglins y cubos de magma. |
+| **Astilla ósea** | `bone_split` | Poco común | 3 | Más daño a esqueletos y variantes. |
+| **Azote abisal** | `ocean_hunt` | Poco común | 3 | Más daño cuerpo a cuerpo a guardianes y ahogados. |
+| **Fin del asedio** | `raid_breaker` | Poco común | 3 | Más daño contra invasores de aldeas. |
+| **Sabio de almas** | `soul_scholar` | Épico | 3 | Aumenta la experiencia de criaturas abatidas. |
+| **Festín de batalla** | `battle_meal` | Poco común | 3 | Recupera comida tras una baja. |
+| **Persecución** | `pursuit` | Raro | 3 | Gana velocidad tras una baja de jugador. |
+| **Segundo aliento** | `second_wind` | Épico | 3 | Regeneración al abatir una criatura. |
+| **Sabiduría del río** | `angler_wisdom` | Poco común | 3 | Multiplica la experiencia al pescar. |
+| **Pesca fresca** | `fresh_catch` | Común | 3 | Recupera comida con cada captura. |
+| **Anzuelo glacial** | `ice_hook` | Raro | 3 | Ralentiza a la criatura enganchada. |
+| **Segador veloz** | `harvest_step` | Común | 3 | Velocidad al cosechar cultivos maduros. |
+| **Pan del campo** | `harvest_meal` | Poco común | 3 | 15 % de recuperar comida al cosechar. |
+| **Tormenta de arena** | `sand_storm` | Común | 3 | Prisa al excavar arena o grava. |
+| **Geoda protectora** | `crystal_guard` | Épico | 3 | Absorción al extraer diamante o esmeralda. |
 
 </details>
 
@@ -409,7 +452,7 @@ Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 21**. Con
 mvn clean package
 ```
 
-El JAR se genera en `target/UltimateItemsEditor-2.4.0.jar`.
+El JAR se genera en `target/UltimateItemsEditor-2.5.0.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.
