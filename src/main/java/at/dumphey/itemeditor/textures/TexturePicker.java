@@ -24,11 +24,15 @@ final class TexturePicker extends UiScreen {
     @Override protected void onUpdate() {
         ItemStack edited = getEditedItem();
         var models = module.compatible(edited);
+        String selected = TextureModule.selected(edited);
+        boolean visible = module.hasPack(player);
         int pages = PageBar.pages(models.size(), PAGE_SIZE);
         page = Math.min(page, pages - 1);
         for (int i = page * PAGE_SIZE; i < Math.min(models.size(), (page + 1) * PAGE_SIZE); i++) {
             String id = models.get(i).id();
-            ItemStack icon = ItemBuilder.uiItem(edited.getType(), id, "Aplicar al objeto editado");
+            ItemStack icon = ItemBuilder.uiItem(edited.getType(), id.equals(selected) ? "§a✓ " + id : "§b" + id,
+                    id.equals(selected) ? "§aModelo actual" : "§7Clic para aplicar",
+                    visible ? "§7Paquete cargado" : "§ePara verlo usa /uiepack");
             module.apply(icon, id);
             setItem(i % PAGE_SIZE, new ActionUiItem(this, player, icon, () -> {
                 modifyItem(item -> {
@@ -43,11 +47,15 @@ final class TexturePicker extends UiScreen {
                 ItemBuilder.uiItem(Material.PAPER, "No hay modelos compatibles", "Revisa /ie textures status")));
         setItem(45, new ActionUiItem(this, player, ItemBuilder.uiItem(Material.BARRIER, "Volver al aspecto base"), () -> {
             modifyItem(item -> {
-                if (module.reset(item)) player.sendMessage("Aspecto base recuperado.");
+                if (TextureModule.reset(item)) player.sendMessage("Aspecto base recuperado.");
                 return item;
             });
             ItemEditor.INSTANCE.openHome(player);
         }));
+        setItem(46, new StaticUiItem(this, player, ItemBuilder.uiItem(Material.COMPASS,
+                "§e" + models.size() + " modelos compatibles",
+                selected.isEmpty() ? "§7Aspecto base" : "§7Selección guardada · " + selected,
+                visible ? "§aPaquete cargado" : "§ePaquete sin cargar · /uiepack")));
         setItem(53, new ActionUiItem(this, player, ItemBuilder.uiItem(Material.ARROW, "Volver"),
                 () -> ItemEditor.INSTANCE.openHome(player)));
         if (pages > 1) {

@@ -18,7 +18,21 @@ final class TexturePack {
     static final Set<String> MATERIALS = materials();
 
     record Model(String id, Set<String> materials) {}
-    record Build(List<Model> models, byte[] zip, byte[] hash, List<String> rejected) {
+    record Build(List<Model> models, byte[] zip, byte[] hash, List<String> rejected,
+                 Map<String, List<Model>> byMaterial, Map<String, Model> byId) {
+        Build(List<Model> models, byte[] zip, byte[] hash, List<String> rejected) {
+            this(models, zip, hash, rejected, index(models),
+                    models.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(Model::id, model -> model)));
+        }
+
+        private static Map<String, List<Model>> index(List<Model> models) {
+            Map<String, List<Model>> index = new HashMap<>();
+            for (Model model : models) for (String material : model.materials())
+                index.computeIfAbsent(material, ignored -> new ArrayList<>()).add(model);
+            index.replaceAll((key, list) -> List.copyOf(list));
+            return Map.copyOf(index);
+        }
+
         String digest() { return HexFormat.of().formatHex(hash); }
     }
 
@@ -299,12 +313,15 @@ final class TexturePack {
         String json = new String(data, StandardCharsets.UTF_8);
         // Keep recursive Gson operations (deepCopy and serialization) bounded even on malformed projects.
         int depth = 0;
-        boolean quoted = false;
+        char quote = 0;
         for (int i = 0; i < json.length(); i++) {
             char c = json.charAt(i);
-            if (quoted && c == '\\') { i++; continue; }
-            if (c == '"') quoted = !quoted;
-            if (quoted) continue;
+            if (quote != 0) {
+                if (c == '\\') i++;
+                else if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '"' || c == 39) { quote = c; continue; }
             if ((c == '{' || c == '[') && ++depth > 64) throw new IOException("JSON con demasiados niveles");
             if (c == '}' || c == ']') depth--;
         }

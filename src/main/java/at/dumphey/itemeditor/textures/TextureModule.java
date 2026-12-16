@@ -326,16 +326,30 @@ public final class TextureModule implements Listener {
         TexturePack.Build build = active;
         if (build == null || item == null) return List.of();
         String material = item.getType().getKey().getKey();
-        return build.models().stream().filter(model -> model.materials().contains(material)).toList();
+        return build.byMaterial().getOrDefault(material, List.of());
     }
 
     boolean apply(ItemStack item, String id) {
-        if (compatible(item).stream().noneMatch(model -> model.id().equals(id))) return false;
+        TexturePack.Build build = active;
+        TexturePack.Model model = build == null ? null : build.byId().get(id);
+        if (item == null || model == null || !model.materials().contains(item.getType().getKey().getKey())) return false;
+        return select(item, id);
+    }
+
+    static String selected(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return "";
+        var strings = item.getItemMeta().getCustomModelDataComponent().getStrings();
+        return !strings.isEmpty() && strings.get(0).startsWith(TexturePack.PREFIX)
+                ? strings.get(0).substring(TexturePack.PREFIX.length()) : "";
+    }
+
+    static boolean select(ItemStack item, String id) {
         ItemMeta meta = item.getItemMeta();
         if (meta == null || meta.hasItemModel()) return false;
         var data = meta.getCustomModelDataComponent();
         List<String> strings = new ArrayList<>(data.getStrings());
-        if (!strings.isEmpty() && !strings.get(0).startsWith(TexturePack.PREFIX)) return false;
+        if (!strings.isEmpty() && !strings.get(0).isEmpty()
+                && !strings.get(0).startsWith(TexturePack.PREFIX)) return false;
         if (strings.isEmpty()) strings.add(TexturePack.PREFIX + id);
         else strings.set(0, TexturePack.PREFIX + id);
         data.setStrings(strings);
@@ -343,7 +357,7 @@ public final class TextureModule implements Listener {
         return item.setItemMeta(meta);
     }
 
-    boolean reset(ItemStack item) {
+    static boolean reset(ItemStack item) {
         if (item == null || item.getType().isAir()) return false;
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return false;
@@ -358,6 +372,8 @@ public final class TextureModule implements Listener {
         else meta.setCustomModelDataComponent(data);
         return item.setItemMeta(meta);
     }
+
+    boolean hasPack(Player player) { return loaded.contains(player.getUniqueId()); }
 
     public String summary() {
         TexturePack.Build build = active;

@@ -83,13 +83,41 @@ public final class CatalogRuntimeCheck {
             require(count == 60, "Batch/cancellation: " + catalog.workload()
                     + " · " + java.util.Arrays.toString(player.getInventory().getStorageContents()) + " · "
                     + recipe.getInputChoice() + " · " + new ItemStack(Material.RAW_IRON).hasItemMeta());
+            var custom = new ItemStack(Material.RAW_IRON);
+            var customMeta = custom.getItemMeta();
+            engine.tags().setItemId(customMeta, "protected_ore");
+            custom.setItemMeta(customMeta);
+            simulateDrop(player, block, custom);
+            server.getScheduler().performTicks(2);
+            require(player.getInventory().containsAtLeast(custom, 1), "Converted or lost a custom item");
+            pick.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.SILK_TOUCH, 1);
+            player.getInventory().setItemInMainHand(pick);
+            simulateDrop(player, block, new ItemStack(Material.RAW_IRON, 3));
+            server.getScheduler().performTicks(2);
+            require(player.getInventory().containsAtLeast(new ItemStack(Material.RAW_IRON), 3), "Silk Touch");
+            for (int i = 1; i < 36; i++) player.getInventory().setItem(i, new ItemStack(Material.DIRT, 64));
+            player.getInventory().setItem(1, new ItemStack(Material.RAW_IRON, 63));
+            var leftover = simulateDrop(player, block, new ItemStack(Material.RAW_IRON, 4));
+            server.getScheduler().performTicks(2);
+            require(leftover.isValid() && leftover.getItemStack().getAmount() == 3, "Incorrect overflow");
             require(engine.getRuleErrors() == 0, "Runtime errors");
+            System.out.println("Drop batch, owner, cancellation, metadata, Silk Touch and partial inventory OK");
+            at.dumphey.itemeditor.textures.SelectionCheck.run(pick);
             engine.shutdown();
             require(!engine.isPeriodicRunning() && engine.getListenerCount() == 0, "Shutdown");
             System.out.println("MockBukkit: compiled 100 enchantments, applied and removed " + levels + " levels");
         } finally {
             MockBukkit.unmock();
         }
+    }
+
+    private static org.bukkit.entity.Item simulateDrop(org.bukkit.entity.Player player, org.bukkit.block.Block block, ItemStack stack) {
+        var plugins = org.bukkit.Bukkit.getPluginManager();
+        plugins.callEvent(new org.bukkit.event.block.BlockBreakEvent(block, player));
+        var entity = player.getWorld().dropItem(block.getLocation(), stack);
+        plugins.callEvent(new org.bukkit.event.block.BlockDropItemEvent(block, block.getState(), player,
+                new java.util.ArrayList<>(List.of(withOwner(entity, null)))));
+        return entity;
     }
 
     // ItemMock does not implement getOwner. Delegate all other calls to the spawned item.

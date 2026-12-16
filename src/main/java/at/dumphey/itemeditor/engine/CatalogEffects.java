@@ -62,7 +62,8 @@ final class CatalogEffects implements Listener {
     private final Map<Block, BlockState> magma = new HashMap<>();
     private final Map<Chunk, Integer> tickets = new HashMap<>();
     private final Map<DropKey, DropPlan> collections = new HashMap<>();
-    private Map<Material, ItemStack> cooked;
+    private record Smelting(ItemStack plain, ItemStack result) {}
+    private Map<Material, Smelting> cooked;
     private BukkitTask collectionCleanup;
     private final java.util.ArrayList<DropPlan> ready = new java.util.ArrayList<>();
     private int maxDrops = 256;
@@ -202,7 +203,9 @@ final class CatalogEffects implements Listener {
             UUID owner = drop.getOwner();
             if (owner != null && !player.getUniqueId().equals(owner)) continue;
             ItemStack stack = drop.getItemStack();
-            ItemStack result = plan.cook && !stack.hasItemMeta() ? cooked.get(stack.getType()) : null;
+            Smelting recipe = plan.cook ? cooked.get(stack.getType()) : null;
+            // Some implementations expose an empty ItemMeta even for plain drops.
+            ItemStack result = recipe != null && stack.isSimilar(recipe.plain()) ? recipe.result() : null;
             if (result != null && stack.getAmount() * (long) result.getAmount() <= result.getMaxStackSize()) {
                 int count = stack.getAmount() * result.getAmount();
                 stack = result.clone();
@@ -223,7 +226,7 @@ final class CatalogEffects implements Listener {
     }
 
     private void loadRecipes() {
-        cooked = new EnumMap<>(Material.class);
+        Map<Material, Smelting> recipesByInput = new EnumMap<>(Material.class);
         final Iterator<Recipe> recipes = Bukkit.recipeIterator();
         while (recipes.hasNext()) {
             final Recipe recipe = recipes.next();
@@ -232,9 +235,13 @@ final class CatalogEffects implements Listener {
             if (furnace.getInputChoice() instanceof org.bukkit.inventory.RecipeChoice.MaterialChoice) {
                 final org.bukkit.inventory.RecipeChoice.MaterialChoice choice =
                         (org.bukkit.inventory.RecipeChoice.MaterialChoice) furnace.getInputChoice();
-                for (Material input : choice.getChoices()) cooked.putIfAbsent(input, furnace.getResult());
+                for (Material input : choice.getChoices()) {
+                    if (input.isItem() && !input.isAir())
+                        recipesByInput.putIfAbsent(input, new Smelting(new ItemStack(input), furnace.getResult()));
+                }
             }
         }
+        cooked = recipesByInput;
     }
 
     private static final class DropPlan {
