@@ -340,6 +340,8 @@ public final class EnchantCatalog {
 
         public String description() { return description; }
 
+        public long cooldownMillis() { return rule.getCooldownMs(); }
+
         public String rarityColor() { return rarity.color.toString(); }
 
         String label(int level, boolean roman) {
@@ -382,7 +384,9 @@ public final class EnchantCatalog {
         }
     }
 
-    boolean allows(ItemTagData tags, String id) {
+    public ItemTagData inspect(ItemStack item) { return engine.tags().read(item); }
+
+    public boolean allows(ItemTagData tags, String id) {
         if (tags == null) return true;
         Map<String, Integer> existing = tags.getEnchants();
         if (limit > 0 && !existing.containsKey(id)

@@ -78,8 +78,11 @@ public final class CatalogRuntimeCheck {
                 if (i == 31) drops.setCancelled(true);
             }
             server.getScheduler().performTicks(2);
-            require(player.getInventory().contains(Material.IRON_INGOT, 60)
-                    && !player.getInventory().contains(Material.IRON_INGOT, 61), "Batch/cancellation: " + catalog.workload());
+            int count = java.util.Arrays.stream(player.getInventory().getStorageContents())
+                    .filter(item -> item != null && item.getType() == Material.IRON_INGOT).mapToInt(ItemStack::getAmount).sum();
+            require(count == 60, "Batch/cancellation: " + catalog.workload()
+                    + " · " + java.util.Arrays.toString(player.getInventory().getStorageContents()) + " · "
+                    + recipe.getInputChoice() + " · " + new ItemStack(Material.RAW_IRON).hasItemMeta());
             require(engine.getRuleErrors() == 0, "Runtime errors");
             engine.shutdown();
             require(!engine.isPeriodicRunning() && engine.getListenerCount() == 0, "Shutdown");

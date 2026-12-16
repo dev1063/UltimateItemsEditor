@@ -16,23 +16,39 @@ public final class EnchantHelpScreen extends UiScreen {
     private static final int PAGE_SIZE = 45;
     private final EnchantCatalog catalog;
     private final Group category;
+    private final Material held;
     private int page;
 
-    public EnchantHelpScreen(Player player, EnchantCatalog catalog) { this(player, catalog, null); }
+    public EnchantHelpScreen(Player player, EnchantCatalog catalog) { this(player, catalog, null, null); }
 
-    private EnchantHelpScreen(Player player, EnchantCatalog catalog, Group category) {
-        super(player, 54, category == null ? "Guía de encantamientos" : "Encantamientos · " + category.title);
+    private EnchantHelpScreen(Player player, EnchantCatalog catalog, Group category, Material held) {
+        super(player, 54, held != null ? "Para tu objeto" :
+                category == null ? "Guía de encantamientos" : "Encantamientos · " + category.title);
+        this.held = held;
         this.catalog = catalog;
         this.category = category;
     }
 
     @Override protected void onUpdate() {
-        if (category == null) {
+        var hand = player.getInventory().getItemInMainHand();
+        var all = catalog.entries();
+        if (category == null && held == null) {
             int slot = 10;
             for (Group group : Group.values()) {
+                long count = all.stream().filter(entry -> entry.materials().stream().anyMatch(group::matches)).count();
                 setItem(slot++, new ActionUiItem(this, player,
-                        ItemBuilder.uiItem(group.icon, group.title, "Ver encantamientos y equipo compatible"),
-                        () -> open(new EnchantHelpScreen(player, catalog, group))));
+                        ItemBuilder.uiItem(group.icon, "§e" + group.title, "§7" + count + " encantamientos", "§aClic para consultar"),
+                        () -> open(new EnchantHelpScreen(player, catalog, group, null))));
+            }
+            Material type = hand.getType();
+            if (type.isAir()) {
+                setItem(31, new StaticUiItem(this, player, ItemBuilder.uiItem(Material.COMPASS, "§bPara tu objeto",
+                        "§7Abre la guía con el objeto en la mano.")));
+            } else {
+                long count = all.stream().filter(entry -> entry.accepts(type)).count();
+                setItem(31, new ActionUiItem(this, player, ItemBuilder.uiItem(type, "§bPara tu objeto",
+                        "§7" + count + " compatibles con el material", "§aVer niveles y posibles mejoras"),
+                        () -> open(new EnchantHelpScreen(player, catalog, null, type))));
             }
             setItem(53, new ActionUiItem(this, player, ItemBuilder.uiItem(Material.ARROW, "Cerrar"), () ->
                     org.bukkit.Bukkit.getScheduler().runTask(at.dumphey.itemeditor.UltimateItemsEditor.getInstance(), () -> {
@@ -41,22 +57,35 @@ public final class EnchantHelpScreen extends UiScreen {
             fillEmptyWithFiller();
             return;
         }
-        var entries = catalog.entries().stream().filter(entry -> entry.materials().stream().anyMatch(category::matches))
+        var tags = held == null || hand.getType() != held ? null : catalog.inspect(hand);
+        var entries = all.stream().filter(entry -> held != null ? entry.accepts(held)
+                        : entry.materials().stream().anyMatch(category::matches))
                 .sorted(Comparator.comparing(EnchantCatalog.Entry::name, String.CASE_INSENSITIVE_ORDER)).toList();
         int pages = Math.max(1, PageBar.pages(entries.size(), PAGE_SIZE));
         page = Math.min(page, pages - 1);
         for (int i = page * PAGE_SIZE; i < Math.min(entries.size(), (page + 1) * PAGE_SIZE); i++) {
             var entry = entries.get(i);
             List<String> lore = new ArrayList<>();
-            lore.add("§7ID: " + entry.id());
-            lore.add(entry.rarityColor() + "Nivel máximo: " + entry.maxLevel());
+            lore.add("§7Nivel máximo §f" + entry.maxLevel());
+            if (entry.cooldownMillis() > 0) lore.add("§7Espera entre usos §f"
+                    + java.math.BigDecimal.valueOf(entry.cooldownMillis(), 3).stripTrailingZeros().toPlainString() + " s");
+            if (held != null && hand.getType() == held) {
+                int level = tags == null ? 0 : tags.level(entry.id());
+                if (level > 0) lore.add("§bNivel actual " + level);
+                if (level >= entry.maxLevel()) lore.add("§6Ya tienes el nivel máximo");
+                else if (!catalog.allows(tags, entry.id())) lore.add("§cConflicto o límite de encantamientos");
+                else lore.add("§aSiguiente nivel " + (level + 1));
+            }
             lore.add("");
             wrap(lore, entry.description().isBlank() ? "Este encantamiento no tiene descripción." : entry.description());
             lore.add("");
-            lore.add("§eEquipo compatible");
-            var materials = entry.materials().stream().map(Material::getKey).map(org.bukkit.NamespacedKey::getKey)
-                    .sorted().map(key -> key.replace('_', ' ')).toList();
-            wrap(lore, String.join(", ", materials));
+            if (held == null) {
+                lore.add("§eEquipo compatible");
+                var kinds = entry.materials().stream().map(EnchantHelpScreen::equipment).distinct().sorted().toList();
+                wrap(lore, String.join(", ", kinds));
+                lore.add("§8Consulta el material en «Para tu objeto»");
+            }
+            lore.add("§8ID " + entry.id());
             setItem(i % PAGE_SIZE, new StaticUiItem(this, player,
                     ItemBuilder.uiItem(Material.ENCHANTED_BOOK, entry.rarityColor() + entry.name(), lore.toArray(String[]::new))));
         }
@@ -68,6 +97,32 @@ public final class EnchantHelpScreen extends UiScreen {
         setItem(53, new ActionUiItem(this, player, ItemBuilder.uiItem(Material.ARROW, "Categorías"),
                 () -> open(new EnchantHelpScreen(player, catalog))));
         fillEmptyWithFiller();
+    }
+
+    private static String equipment(Material type) {
+        String name = type.name();
+        return switch (name.substring(name.lastIndexOf('_') + 1)) {
+            case "BOOTS" -> "Botas";
+            case "LEGGINGS" -> "Pantalones";
+            case "CHESTPLATE" -> "Peto";
+            case "HELMET" -> "Casco";
+            case "SWORD" -> "Espada";
+            case "AXE" -> "Hacha";
+            case "HOE" -> "Azada";
+            case "SHOVEL" -> "Pala";
+            case "PICKAXE" -> "Pico";
+            case "BOW" -> "Arco";
+            case "CROSSBOW" -> "Ballesta";
+            case "ELYTRA" -> "Élitros";
+            case "MACE" -> "Maza";
+            case "TRIDENT" -> "Tridente";
+            case "ROD" -> name.equals("FISHING_ROD") ? "Caña de pescar" : name;
+            case "SHEARS" -> "Tijeras";
+            case "SHIELD" -> "Escudo";
+            case "STEEL" -> name.equals("FLINT_AND_STEEL") ? "Mechero" : name;
+            case "BRUSH" -> "Pincel";
+            default -> name.toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        };
     }
 
     private static void wrap(List<String> lines, String text) {

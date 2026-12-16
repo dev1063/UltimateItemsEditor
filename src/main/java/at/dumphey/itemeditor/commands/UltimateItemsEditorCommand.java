@@ -70,6 +70,8 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }
         if (args[0].equalsIgnoreCase("reload") || args[0].equalsIgnoreCase("per-reload")) {
             reload(sender, args);
+        } else if (args[0].equalsIgnoreCase("status")) {
+            showStatus(sender);
         } else if (args[0].equalsIgnoreCase("textures")) {
             UltimateItemsEditor.getInstance().textures().command(sender, args, true);
         } else if (args[0].equalsIgnoreCase("backup") || args[0].equalsIgnoreCase("restore")) {
@@ -322,7 +324,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }
         List<String> possibilities = new ArrayList<>();
         if (args.length == 1) {
-            java.util.Collections.addAll(possibilities, "help", "version", "modules", "list", "backup", "restore", "enchant", "textures", "reload", "per-reload");
+            java.util.Collections.addAll(possibilities, "help", "version", "status", "modules", "list", "backup", "restore", "enchant", "textures", "reload", "per-reload");
             possibilities.add("give");
             possibilities.add("delete");
             possibilities.add("template");
@@ -538,10 +540,35 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
             sender.sendMessage(lang().msg(key));
     }
 
+    private void showStatus(CommandSender sender) {
+        sender.sendMessage("§6§lUltimateItemsEditor §7· Estado de los núcleos");
+        var engine = itemEditor.getTriggerEngine();
+        if (engine != null && itemEditor.modules().triggerEngine()) {
+            var catalog = engine.enchantCatalog();
+            sender.sendMessage(catalog == null ? "§7Encantamientos desactivados"
+                    : "§bEncantamientos §f" + catalog.entries().size() + " §7· " + catalog.workload());
+            long disabled = engine.getRules().stream().filter(rule -> rule.isDisabled()).count();
+            sender.sendMessage("§bReglas activas §f" + (engine.getRules().size() - disabled)
+                    + " §7· Listeners " + engine.getListenerCount() + " · Activaciones " + engine.getRulesFired());
+            if (!engine.getErrors().isEmpty() || engine.getRuleErrors() > 0) {
+                sender.sendMessage("§eErrores de carga " + engine.getErrors().size() + " · En ejecución "
+                        + engine.getRuleErrors() + " · Reglas suspendidas " + disabled);
+                engine.getErrors().stream().limit(2).forEach(error -> sender.sendMessage("§c" + error));
+                engine.getRules().stream().filter(rule -> rule.isDisabled()).limit(3)
+                        .forEach(rule -> sender.sendMessage("§cSuspendida · " + rule.getId()));
+            }
+        } else sender.sendMessage("§7Motor de eventos desactivado");
+        var textures = UltimateItemsEditor.getInstance().textures();
+        sender.sendMessage(textures == null ? "§7Texturas desactivadas" : "§bTexturas §f" + textures.summary());
+        if (itemEditor.modules().savedItems()) sender.sendMessage("§bObjetos guardados §f"
+                + itemEditor.getItemStorage().size() + (itemEditor.getItemStorage().busy() ? " §e· Operación pendiente" : ""));
+    }
+
     private void printHelp(CommandSender sender) {
         showVersion(sender);
         help(sender, "help", "", "uie-help-0", false);
         help(sender, "version", "", "uie-help-1", false);
+        sender.sendMessage("§e/ie status §7· Encantamientos, carga, errores y texturas");
         help(sender, "modules", "", "uie-help-2", false);
         sender.sendMessage(lang().msg("uie-reload-usage"));
         help(sender, "edit", "", "uie-help-3", true);
