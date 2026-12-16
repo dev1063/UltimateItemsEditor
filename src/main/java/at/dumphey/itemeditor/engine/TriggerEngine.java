@@ -160,6 +160,7 @@ public final class TriggerEngine {
                 return customItems.getErrors().size() + " avisos";
             case "custom-enchantments":
                 if (enchantCatalog == null) return null;
+                enchantCatalog.validateReload();
                 errors.removeIf(error -> error.startsWith("custom-enchantments.yml"));
                 removeRules(Rule::isCatalog);
                 enchantCatalog.stop();
@@ -648,6 +649,7 @@ public final class TriggerEngine {
         final double before = target.getHealth();
         final Rule rule = ctx.rule;
         confirmedHits.add(() -> {
+            if (rule != null && rules.get(rule.getId()) != rule) return;
             if (event.isCancelled() || !player.isOnline() || player.isDead()
                     || player.getWorld() != target.getWorld()) return;
             final double damage = Math.min(before, event.getFinalDamage());

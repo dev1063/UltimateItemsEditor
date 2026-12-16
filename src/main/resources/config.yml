@@ -113,6 +113,11 @@ custom-enchant-acquisition:
 
 # Performance limits shared by the custom enchantment catalog.
 enchantment-performance:
+  # Límites globales de excavación. Se cede el turno al alcanzar el primero.
+  mining-per-tick: 24
+  mining-micros: 2000
+  # Entidades de objetos por lote. Los excedentes siguen en el mundo.
+  drops-per-tick: 256
   # Weighted units per tick for area effects, summons, volleys and terrain edits (32–256).
   work-per-tick: 64
   # Optional effects wait in a bounded queue and expire after ten ticks of backlog (16–1024).

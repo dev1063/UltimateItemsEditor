@@ -45,6 +45,42 @@ public final class CatalogRuntimeCheck {
             int listeners = engine.getListenerCount();
             engine.reloadPart("custom-enchantments");
             require(engine.getListenerCount() == listeners && engine.getErrors().isEmpty(), "Reload");
+            String original = Files.readString(file);
+            Rule before = engine.getRule("catalog.auto_collect");
+            for (String invalid : List.of("enchantments: [", "enchantments: {bad: {trigger: impossible}}")) {
+                Files.writeString(file, invalid);
+                try {
+                    engine.reloadPart("custom-enchantments");
+                    throw new AssertionError("Invalid catalog accepted");
+                } catch (IllegalStateException expected) {
+                    require(engine.getRule("catalog.auto_collect") == before && catalog.entries().size() == 100,
+                            "Broken reload removed active rules");
+                }
+            }
+            Files.writeString(file, original);
+            var player = server.addPlayer();
+            var pick = new ItemStack(Material.DIAMOND_PICKAXE);
+            require(catalog.apply(pick, "auto_collect", 1), "collect");
+            require(catalog.apply(pick, "autocook", 1), "smelt");
+            player.getInventory().setItemInMainHand(pick);
+            var recipe = new org.bukkit.inventory.FurnaceRecipe(new org.bukkit.NamespacedKey(plugin, "test_iron"),
+                    new ItemStack(Material.IRON_INGOT), Material.RAW_IRON, 0.7f, 200);
+            server.addRecipe(recipe);
+            var block = player.getWorld().getBlockAt(5, 65, 5);
+            block.setType(Material.IRON_ORE);
+            for (int i = 0; i < 32; i++) {
+                var broken = new org.bukkit.event.block.BlockBreakEvent(block, player);
+                server.getPluginManager().callEvent(broken);
+                var entity = player.getWorld().dropItem(block.getLocation(), new ItemStack(Material.RAW_IRON, 2));
+                var drops = new org.bukkit.event.block.BlockDropItemEvent(block, block.getState(), player,
+                        new java.util.ArrayList<>(List.of(entity)));
+                server.getPluginManager().callEvent(drops);
+                if (i == 31) drops.setCancelled(true);
+            }
+            server.getScheduler().performTicks(2);
+            require(player.getInventory().contains(Material.IRON_INGOT, 62)
+                    && !player.getInventory().contains(Material.IRON_INGOT, 63), "Batch/cancellation: " + catalog.workload());
+            require(engine.getRuleErrors() == 0, "Runtime errors");
             engine.shutdown();
             require(!engine.isPeriodicRunning() && engine.getListenerCount() == 0, "Shutdown");
             System.out.println("MockBukkit: compiled 100 enchantments, applied and removed " + levels + " levels");

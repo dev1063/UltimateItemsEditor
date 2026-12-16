@@ -50,6 +50,12 @@ public class RuleCommands {
                 info(sender, engine, lang, args);
                 break;
             case "reload":
+                try {
+                    if (engine.enchantCatalog() != null) engine.enchantCatalog().validateReload();
+                } catch (IllegalStateException ex) {
+                    sender.sendMessage("§cSe conserva el catálogo activo. " + ex.getMessage());
+                    return;
+                }
                 engine.plugin().reloadConfig();
                 engine.load();
                 if (!engine.isEnabled()) {

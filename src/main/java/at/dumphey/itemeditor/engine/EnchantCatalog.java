@@ -49,7 +49,12 @@ public final class EnchantCatalog {
     }
 
     public long discardedWork() {
-        return work.discarded();
+        return work.discarded() + mining.discarded() + effects.discarded();
+    }
+
+    public String workload() {
+        return "Excavaciones " + mining.pendingJobs() + " · Drops pendientes " + effects.pendingDrops()
+                + " · Efectos pendientes " + work.pending() + " · Descartes " + discardedWork();
     }
 
     public org.bukkit.inventory.ItemStack createToken(String id, int level) {
@@ -81,6 +86,8 @@ public final class EnchantCatalog {
         roman = config.getBoolean(key + "roman", true);
         rarityColors = config.getBoolean(key + "rarity-colors", true);
         work.loadLimits();
+        mining.loadLimits();
+        effects.loadLimits();
         try (InputStream stream = engine.plugin().getResource(RESOURCE)) {
             if (stream != null) {
                 try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
@@ -171,13 +178,33 @@ public final class EnchantCatalog {
         if (previous.equals(current.getString(key))) current.set(key, bundled.getString(key));
     }
 
+    /** Compile into isolated maps before tearing down the running listeners or changing the catalog. */
+    public void validateReload() {
+        File file = new File(engine.plugin().getDataFolder(), RESOURCE);
+        if (!file.exists() && entries.isEmpty()) return;
+        YamlConfiguration candidate = new YamlConfiguration();
+        try {
+            candidate.load(file);
+        } catch (Exception ex) {
+            throw new IllegalStateException(RESOURCE + " · " + ex.getMessage(), ex);
+        }
+        List<String> problems = new ArrayList<>();
+        compile(candidate, new LinkedHashMap<>(), new LinkedHashMap<>(), problems::add);
+        if (!problems.isEmpty()) throw new IllegalStateException(problems.get(0));
+    }
+
     List<Rule> compile(ConfigurationSection yaml) {
         entries.clear();
         conflicts.clear();
+        return compile(yaml, entries, conflicts, engine::addError);
+    }
+
+    private List<Rule> compile(ConfigurationSection yaml, Map<String, Entry> entries,
+            Map<String, java.util.Set<String>> conflicts, java.util.function.Consumer<String> error) {
         final List<Rule> rules = new ArrayList<>();
         final ConfigurationSection catalog = yaml.getConfigurationSection("enchantments");
         if (catalog == null) {
-            engine.addError(RESOURCE + ": missing 'enchantments' section");
+            error.accept(RESOURCE + ": falta la sección 'enchantments'");
             return rules;
         }
 
@@ -270,7 +297,7 @@ public final class EnchantCatalog {
                     rules.add(alternateRule);
                 }
             } catch (ConfigException | RuntimeException ex) {
-                engine.addError(pc.path() + ": " + ex.getMessage());
+                error.accept(pc.path() + ": " + ex.getMessage());
             }
         }
         return rules;

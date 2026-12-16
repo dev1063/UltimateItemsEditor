@@ -79,6 +79,8 @@ final class CatalogWorkQueue {
         }
     }
 
+    int pending() { return jobs.size(); }
+
     long discarded() {
         return discarded;
     }

@@ -169,8 +169,11 @@ public final class UltimateItemsEditor extends JavaPlugin {
     private void reloadNow(org.bukkit.command.CommandSender sender, java.util.Set<String> selected, boolean all)
             throws IOException, org.bukkit.configuration.InvalidConfigurationException {
         final ItemEditor editor = ItemEditor.INSTANCE;
-        ModuleConfig.read(moduleFile());
         if (all) ModuleConfig.migrate(moduleFile());
+        var candidate = ModuleConfig.read(moduleFile());
+        if (all && modules.customEnchantments() && new PluginModules(candidate, VersionUtils.hasModernItemApi()).customEnchantments()) {
+            editor.getTriggerEngine().enchantCatalog().validateReload();
+        }
         if ((all || selected.contains("saved-items")) && editor.getItemStorage().busy()) {
             sender.sendMessage("§eEl almacenamiento tiene operaciones pendientes. Vuelve a ejecutar el comando cuando terminen.");
             reloading = false;
