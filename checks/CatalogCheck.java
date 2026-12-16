@@ -15,8 +15,7 @@ public class CatalogCheck {
         int added = 0;
         for (String id : all.getKeys(false)) {
             ConfigurationSection entry = all.getConfigurationSection(id);
-            if (entry.getInt("introduced") != 5) continue;
-            added++;
+            if (entry.getInt("introduced") == 5) added++;
             check(ItemTags.isValidId(id));
             check(!entry.getString("description", "").isEmpty());
             check(TriggerType.parse(entry.getString("trigger")) != null);

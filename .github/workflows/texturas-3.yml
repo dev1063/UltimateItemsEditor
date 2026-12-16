@@ -31,6 +31,12 @@ jobs:
           java -cp "$cp" at.dumphey.itemeditor.itemeditor.storage.ArchiveCheck
           java -cp "$cp" at.dumphey.itemeditor.textures.TexturePackCheck
           java -cp "$cp" at.dumphey.itemeditor.textures.FlatModelsCheck
+      - name: Exercise catalog with MockBukkit
+        run: |
+          mvn -B -ntp -f checks/runtime/pom.xml dependency:build-classpath -Dmdep.outputFile=target/dependencies.txt
+          cp="target/checks:target/classes:$(cat checks/runtime/target/dependencies.txt)"
+          javac -proc:none -encoding UTF-8 -cp "$cp" -d target/checks checks/runtime/*.java
+          java -cp "$cp" at.dumphey.itemeditor.engine.CatalogRuntimeCheck
       - uses: actions/upload-artifact@v4
         with:
           name: UltimateItemsEditor-3.0.3
