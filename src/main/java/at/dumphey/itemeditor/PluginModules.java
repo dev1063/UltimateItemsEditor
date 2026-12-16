@@ -66,6 +66,7 @@ public final class PluginModules {
         switch (command.toLowerCase(Locale.ROOT)) {
             case "textures":
                 return active("textures") ? null : "textures";
+            case "armor": return active("armor-sets") ? null : "armor-sets";
             case "enchant":
                 return customEnchantments() ? null : CUSTOM_ENCHANTMENTS;
             case "template":

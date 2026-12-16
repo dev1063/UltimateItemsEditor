@@ -46,6 +46,15 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         final boolean isPlayer = sender instanceof Player;
+        if (args.length == 1 && args[0].equalsIgnoreCase("armor")) {
+            var armor = UltimateItemsEditor.getInstance().armorSets();
+            if (!(sender instanceof Player player)) sender.sendMessage(ARMOR_USAGE);
+            else if (!sender.hasPermission("ie.armory")) sender.sendMessage(lang().prefixed("uie-denied"));
+            else if (armor == null || !itemEditor.modules().active("armor-sets"))
+                sender.sendMessage(lang().prefixed("module-disabled-live", "%module%", "armor-sets"));
+            else armor.open(player);
+            return true;
+        }
         if (args.length == 1 && args[0].equalsIgnoreCase("enchant")) {
             if (!(sender instanceof Player player)) sender.sendMessage(lang().prefixed("player-only"));
             else if (!sender.hasPermission("ie.workshop")) sender.sendMessage(lang().prefixed("uie-denied"));
@@ -86,6 +95,8 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
             archive(sender, args);
         } else if (args[0].equalsIgnoreCase("enchant")) {
             giveEnchantSupply(sender, args);
+        } else if (args[0].equalsIgnoreCase("armor")) {
+            giveArmor(sender,args);
         } else if (args[0].equalsIgnoreCase("version")) {
             showVersion(sender);
         } else if (args[0].equalsIgnoreCase("modules")) {
@@ -281,7 +292,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(Permissions.WILDCARD)) {
-            if (args.length == 1) return filterByString(java.util.List.of("enchant"), args[0]);
+            if (args.length == 1) return filterByString(java.util.List.of("enchant","armor"), args[0]);
             if (args.length == 2 && args[0].equalsIgnoreCase("enchant"))
                 return filterByString(java.util.List.of("help"), args[1]);
             return java.util.Collections.emptyList();
@@ -296,12 +307,30 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
             return filterByString(java.util.Arrays.asList("create", "list"), args[1]);
         if (args.length == 2 && args[0].equalsIgnoreCase("textures") && itemEditor.modules().active("textures"))
             return filterByString(java.util.List.of("reload", "status", "pack", "off"), args[1]);
+        if (args.length >= 2 && args[0].equalsIgnoreCase("armor")) {
+            var armor = UltimateItemsEditor.getInstance().armorSets();
+            if (armor == null) return List.of();
+            if (args.length == 2) return filterByString(List.of("give"),args[1]);
+            if (args.length == 3) return null;
+            if (args.length == 4) return filterByString(List.of("set","crystal","shard"),args[3]);
+            if (args.length == 5) return filterByString(new ArrayList<>(args[3].equalsIgnoreCase("crystal")
+                    ? armor.tiers() : armor.ids()),args[4]);
+            if (args.length == 6) return filterByString(args[3].equalsIgnoreCase("set") ? ARMOR_PARTS : List.of("1","4"),args[5]);
+            return List.of();
+        }
         if (args.length >= 2 && args[0].equalsIgnoreCase("enchant") && itemEditor.modules().customEnchantments()) {
-            if (args.length == 2) return filterByString(java.util.List.of("help", "book", "powder", "protector", "safety", "extract", "slot", "mystery", "reroll",
-                    "sealed_common", "sealed_uncommon", "sealed_rare", "sealed_epic", "sealed_legendary"), args[1]);
-            if (args.length == 3 && args[1].equalsIgnoreCase("book"))
+            boolean give = args[1].equalsIgnoreCase("give");
+            if (give && args.length == 3) return null;
+            int index = give && args.length > 3 ? 3 : 1;
+            if (args.length == index + 1) {
+                var supplies = new ArrayList<>(List.of("book", "powder", "protector", "safety", "extract", "slot", "mystery", "reroll",
+                        "sealed_common", "sealed_uncommon", "sealed_rare", "sealed_epic", "sealed_legendary"));
+                if (index == 1) supplies.addAll(List.of("help","give"));
+                return filterByString(supplies,args[index]);
+            }
+            if (args.length == index + 2 && args[index].equalsIgnoreCase("book"))
                 return filterByString(itemEditor.getTriggerEngine().enchantCatalog().entries().stream()
-                        .map(at.dumphey.itemeditor.engine.EnchantCatalog.Entry::id).collect(Collectors.toList()), args[2]);
+                        .map(at.dumphey.itemeditor.engine.EnchantCatalog.Entry::id).collect(Collectors.toList()), args[index+1]);
             return java.util.Collections.emptyList();
         }
         if (args.length >= 2 && args[0].equalsIgnoreCase("modules")) {
@@ -333,7 +362,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         }
         List<String> possibilities = new ArrayList<>();
         if (args.length == 1) {
-            java.util.Collections.addAll(possibilities, "help", "version", "status", "modules", "list", "backup", "restore", "enchant", "textures", "reload", "per-reload");
+            java.util.Collections.addAll(possibilities, "help", "version", "status", "modules", "list", "backup", "restore", "enchant", "armor", "textures", "reload", "per-reload");
             possibilities.add("give");
             possibilities.add("delete");
             possibilities.add("template");
@@ -392,9 +421,68 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         return itemEditor.getStyleService().getLang();
     }
 
+    private static final List<String> ARMOR_PARTS = List.of("boots","leggings","chestplate","helmet");
+    private static final String ARMOR_USAGE = "§7/ie armor give <jugador> set <conjunto> [pieza]"
+            + "\n§7/ie armor give <jugador> <crystal|shard> <rango|conjunto> [1-64]";
+
+    private void giveArmor(CommandSender sender,String[] args) {
+        var armor = UltimateItemsEditor.getInstance().armorSets();
+        if (armor == null || args.length < 5 || args.length > 6 || !args[1].equalsIgnoreCase("give")) {
+            sender.sendMessage(ARMOR_USAGE);
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[2]);
+        if (target == null) {
+            sender.sendMessage("§cEl jugador debe estar conectado.");
+            return;
+        }
+        String type = args[3].toLowerCase(java.util.Locale.ROOT);
+        String id = args[4].toLowerCase(java.util.Locale.ROOT);
+        var items = new ArrayList<ItemStack>();
+        if ("set".equals(type)) {
+            if (args.length == 5) for (int i = 0; i < 4; i++) items.add(armor.piece(id,i));
+            else items.add(armor.piece(id,ARMOR_PARTS.indexOf(args[5].toLowerCase(java.util.Locale.ROOT))));
+        } else {
+            var item = armor.upgradeItem(type,id);
+            int amount = 1;
+            if (args.length == 6) {
+                try { amount = Integer.parseInt(args[5]); }
+                catch (NumberFormatException ex) { amount = 0; }
+            }
+            if (item != null && amount > 0 && amount <= item.getMaxStackSize()) {
+                item.setAmount(amount);
+                items.add(item);
+            }
+        }
+        if (items.isEmpty() || items.contains(null)) {
+            sender.sendMessage(ARMOR_USAGE);
+            return;
+        }
+        var inventory = target.getInventory();
+        var storage = inventory.getStorageContents();
+        List<Integer> free = new ArrayList<>();
+        for (int i = 0; i < storage.length; i++) if (storage[i] == null || storage[i].getType().isAir()) free.add(i);
+        if (free.size() < items.size()) {
+            sender.sendMessage("§cSe necesitan " + items.size() + " huecos libres en el inventario de " + target.getName());
+            return;
+        }
+        for (int i = 0; i < items.size(); i++) inventory.setItem(free.get(i),items.get(i));
+        target.sendMessage("§aHas recibido material de la armería. Consulta /ie armor.");
+        if (target != sender) sender.sendMessage("§aEntrega completada para " + target.getName());
+    }
+
     private void giveEnchantSupply(CommandSender sender, String[] args) {
-        if (!(sender instanceof Player)) {
-            sender.sendMessage(lang().prefixed("player-only"));
+        Player player;
+        if (args.length >= 3 && args[1].equalsIgnoreCase("give")) {
+            player = Bukkit.getPlayerExact(args[2]);
+            args = java.util.Arrays.copyOfRange(args,2,args.length);
+            if (player == null) {
+                sender.sendMessage("§cEl jugador debe estar conectado.");
+                return;
+            }
+        } else if (sender instanceof Player self) player = self;
+        else {
+            sender.sendMessage(lang().prefixed("enchant-command"));
             return;
         }
         var catalog = itemEditor.getTriggerEngine().enchantCatalog();
@@ -411,12 +499,12 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
             sender.sendMessage(lang().prefixed("enchant-command"));
             return;
         }
-        Player player = (Player) sender;
         if (!player.getInventory().addItem(item).isEmpty()) {
             sender.sendMessage(lang().prefixed("enchant-inventory-full"));
             return;
         }
-        sender.sendMessage(lang().prefixed("enchant-received"));
+        player.sendMessage(lang().prefixed("enchant-received"));
+        if (player != sender) sender.sendMessage("§aEntrega completada para " + player.getName());
     }
 
     private void archive(CommandSender sender, String[] args) {
@@ -567,6 +655,9 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
                         .forEach(rule -> sender.sendMessage("§cSuspendida · " + rule.getId()));
             }
         } else sender.sendMessage("§7Motor de eventos desactivado");
+        var armor = UltimateItemsEditor.getInstance().armorSets();
+        sender.sendMessage(armor == null ? "§7Armería desactivada" : "§bArmería §f" + armor.ids().size()
+                + " conjuntos · " + armor.tiers().size() + " rangos");
         var textures = UltimateItemsEditor.getInstance().textures();
         sender.sendMessage(textures == null ? "§7Texturas desactivadas" : "§bTexturas §f" + textures.summary());
         if (itemEditor.modules().savedItems()) sender.sendMessage("§bObjetos guardados §f"
@@ -582,7 +673,11 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         sender.sendMessage(lang().msg("uie-reload-usage"));
         help(sender, "edit", "", "uie-help-3", true);
         help(sender, "reopen", "", "uie-help-4", true);
-        help(sender, "enchant", "", "enchant-command", true);
+        help(sender, "enchant", "", "enchant-command", false);
+        if (itemEditor.modules().active("armor-sets")) {
+            sender.sendMessage("§7/ie armor §8· §fConjuntos y mejoras");
+            sender.sendMessage(ARMOR_USAGE);
+        }
         help(sender, "backup", "", "archive-help", false);
         help(sender, "restore", "", "restore-help", false);
         help(sender, "save", "", "uie-help-5", true);

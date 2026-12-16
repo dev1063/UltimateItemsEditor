@@ -262,7 +262,7 @@ archive-done: "&aSaved %count% items to &fbackups/%id%.uie"
 restore-done: "&aRegistered: %count% &7| Skipped: %skip% &c| Errors: %failed%"
 archive-error: "&cOperation failed. Check the file, server version and console."
 
-enchant-command: "&7/ie enchant book <id> <level> · /ie enchant powder · /ie enchant protector"
+enchant-command: "&7/ie enchant · /ie enchant help\n&7/ie enchant [give <player>] book <id> <level>\n&7/ie enchant [give <player>] <sealed_rare|powder|safety|protector|slot|reroll|extract|mystery>"
 enchant-received: "&7Item added to your inventory."
 enchant-inventory-full: "&7Your inventory is full."
 enchant-left-hint: "&7Left-click the item with the token on your cursor."

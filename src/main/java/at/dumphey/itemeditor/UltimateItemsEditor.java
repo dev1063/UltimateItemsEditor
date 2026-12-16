@@ -260,7 +260,7 @@ public final class UltimateItemsEditor extends JavaPlugin {
                 if (armorSets != null) armorSets.activate();
             }
             report(sender, "armor-sets", ok ? replacement == null ? null : replacement.ids().size() + " conjuntos"
-                    : "armor-sets.yml inválido", ok);
+                    : "armory.yml inválido", ok);
             success &= ok;
         }
         if (all || selected.contains("saved-items")) {
