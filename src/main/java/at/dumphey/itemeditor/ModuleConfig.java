@@ -66,7 +66,7 @@ public final class ModuleConfig {
             }
         }
         if (!changed) return null;
-        cfg.setComments("modules", Arrays.asList("true = ON, false = OFF. /ie modules. Reinicia para aplicar.",
+        cfg.setComments("modules", Arrays.asList("true = ON, false = OFF. /ie modules. Aplica con /ie reload.",
                 "vanilla > templates, components > armor-sets. triggers > custom-commands > custom-items.",
                 "triggers > custom-enchantments. consumables y saved-items son independientes."));
         Path backup = Files.createTempFile(file.getParent(), "config-pre-2.3.1-", ".bak");

@@ -89,6 +89,7 @@ public final class CatalogRuntimeCheck {
                         new java.util.ArrayList<>(List.of(withOwner(entity, i == 30 ? java.util.UUID.randomUUID() : null))));
                 server.getPluginManager().callEvent(drops);
                 if (i == 31) drops.setCancelled(true);
+                if (i == 0) drops.getItems().clear(); // Simulate server list cleanup after entity spawn.
             }
             server.getScheduler().performTicks(2);
             int count = java.util.Arrays.stream(player.getInventory().getStorageContents())

@@ -164,8 +164,9 @@ final class CatalogEffects implements Listener {
             return; // Leave every vanilla drop intact when the budget is exhausted.
         }
         plan.drops = event;
-        plan.count = event.getItems().size();
-        queuedItems += plan.count;
+        // The server may reuse its mutable event list once the entities have been spawned.
+        plan.entities = event.getItems().toArray(Item[]::new);
+        queuedItems += plan.entities.length;
         ready.add(plan);
     }
 
@@ -197,8 +198,7 @@ final class CatalogEffects implements Listener {
         if (plan.original.isCancelled() || !plan.original.isDropItems() || event.isCancelled()) return;
         if (plan.cook && cooked == null) loadRecipes();
         Player player = event.getPlayer();
-        for (Item drop : event.getItems()) {
-            if (plan.count-- <= 0) break;
+        for (Item drop : plan.entities) {
             if (!drop.isValid() || drop.isDead()) continue;
             UUID owner = drop.getOwner();
             if (owner != null && !player.getUniqueId().equals(owner)) continue;
@@ -232,9 +232,7 @@ final class CatalogEffects implements Listener {
             final Recipe recipe = recipes.next();
             if (!(recipe instanceof FurnaceRecipe)) continue;
             final FurnaceRecipe furnace = (FurnaceRecipe) recipe;
-            if (furnace.getInputChoice() instanceof org.bukkit.inventory.RecipeChoice.MaterialChoice) {
-                final org.bukkit.inventory.RecipeChoice.MaterialChoice choice =
-                        (org.bukkit.inventory.RecipeChoice.MaterialChoice) furnace.getInputChoice();
+            if (furnace.getInputChoice() instanceof org.bukkit.inventory.RecipeChoice.MaterialChoice choice) {
                 for (Material input : choice.getChoices()) {
                     if (input.isItem() && !input.isAir())
                         recipesByInput.putIfAbsent(input, new Smelting(new ItemStack(input), furnace.getResult()));
@@ -247,7 +245,7 @@ final class CatalogEffects implements Listener {
     private static final class DropPlan {
         final BlockBreakEvent original;
         BlockDropItemEvent drops;
-        int count;
+        Item[] entities;
         boolean cook;
         boolean collect;
 

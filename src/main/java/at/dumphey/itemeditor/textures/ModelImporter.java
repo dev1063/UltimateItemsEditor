@@ -22,6 +22,7 @@ final class ModelImporter {
         if (!Double.isFinite(width) || !Double.isFinite(height) || width <= 0 || height <= 0)
             throw new IOException("Resolución UV inválida");
         JsonArray output = new JsonArray();
+        String atlas = null;
         for (JsonElement value : elements) {
             JsonObject source = value.getAsJsonObject();
             if (source.has("export") && !source.get("export").getAsBoolean()) continue;
@@ -51,6 +52,12 @@ final class ModelImporter {
                 if (originals == null || !originals.has(direction)) continue;
                 JsonObject original = originals.getAsJsonObject(direction);
                 if (original.has("texture") && original.get("texture").isJsonNull()) continue;
+                if (original.has("texture")) {
+                    String index = original.get("texture").getAsString();
+                    if (atlas != null && !atlas.equals(index))
+                        throw new IOException("El modelo usa varias texturas. Combínalas en un atlas PNG antes de exportar.");
+                    atlas = index;
+                }
                 JsonArray uv = original.getAsJsonArray("uv");
                 if (uv == null || uv.size() != 4) throw new IOException("Cara sin cuatro coordenadas UV");
                 JsonObject face = face(uv.get(0).getAsDouble()*16/width, uv.get(1).getAsDouble()*16/height,

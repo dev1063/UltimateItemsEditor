@@ -39,6 +39,6 @@ jobs:
           java -cp "$cp" at.dumphey.itemeditor.engine.CatalogRuntimeCheck
       - uses: actions/upload-artifact@v4
         with:
-          name: UltimateItemsEditor-3.0.3
-          path: target/UltimateItemsEditor-3.0.3.jar
+          name: UltimateItemsEditor-3.0.4
+          path: target/UltimateItemsEditor-3.0.4.jar
           if-no-files-found: error

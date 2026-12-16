@@ -36,6 +36,11 @@ public final class FlatModelsCheck {
             build = TexturePack.build(models);
             if (build.models().size() != 1 || build.rejected().size() != 1) throw new AssertionError(build.rejected());
             Files.delete(models.resolve("malla.obj"));
+            String project = Files.readString(models.resolve("martillo.bbmodel"));
+            Files.writeString(models.resolve("martillo.bbmodel"), project.replace("\"north\":",
+                    "\"south\":{\"texture\":1,\"uv\":[0,0,4,16]},\"north\":"));
+            if (TexturePack.build(models).rejected().size() != 1) throw new AssertionError("Multiple atlases accepted");
+            Files.writeString(models.resolve("martillo.bbmodel"), project);
             String icon = """
                     {"parent":"item/generated","textures":{"layer0":"example:item/icon"}}
                     """;

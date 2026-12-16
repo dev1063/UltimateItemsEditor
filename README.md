@@ -19,10 +19,10 @@ Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, cre
 
 ## Modelos y texturas 3D
 
-### Importación directa en 3.0.3
+### Importación directa en 3.0.4
 
 1. Activa `modules.textures` y ejecuta `/ie reload`.
-2. Guarda `martillo.bbmodel` o `martillo.obj` en `plugins/UltimateItemsEditor/textures/models/`.
+2. Guarda `martillo.bbmodel`, `martillo.obj` o un modelo Java exportado como `martillo.json` en `plugins/UltimateItemsEditor/textures/models/`.
 3. Guarda `martillo.png` en `plugins/UltimateItemsEditor/textures/textures/`. Usa exactamente el mismo nombre base y un solo atlas PNG.
 4. Ejecuta `/ie textures reload` o espera la reconstrucción automática. Selecciona el modelo en **/ie edit → Texturas y modelos**.
 
@@ -32,7 +32,17 @@ Los proyectos Blockbench se convierten como modelos estáticos de cubos Java, co
 
 El catálogo de ayuda se abre desde `/ie enchant help` y es de solo lectura para jugadores. Los libros nuevos muestran rareza en color, descripción gris, éxito verde y fallo rojo. En un objeto con Autorecogida y Autofundición, primero se convierte el drop y después se mete en el inventario. Los sobrantes quedan en el suelo. Autofundición respeta Toque de Seda y la actualización quita el antiguo 45 % solo si coincide con la condición de fábrica.
 
-Activa `modules.textures: true` y reinicia. El núcleo usa el formato Java de definiciones de ítems introducido en 1.21.4. Está pensado para clientes Java 1.21.4 a 1.21.11. Verifica tu versión concreta con un cliente antes de distribuir el paquete.
+El límite es de 128 modelos. Los archivos `.settings.json` quedan fuera del recuento. Usa nombres en minúsculas de 1 a 48 caracteres, con letras de la a a la z, números, guion o guion bajo. Evita repetir el mismo identificador en formatos distintos. El selector indica qué modelo está guardado en el objeto y si el cliente ha cargado el paquete.
+
+Para un icono 2D sencillo, guarda `gema.png` en la carpeta de imágenes y este archivo como `models/gema.json`. El plugin sustituye la referencia por la del PNG del mismo nombre.
+
+```json
+{"parent":"minecraft:item/generated","textures":{"layer0":"item/gema"}}
+```
+
+### Importar modelos en carpetas
+
+Activa `modules.textures: true` y usa `/ie reload`. El núcleo usa el formato Java de definiciones de ítems introducido en 1.21.4. Está pensado para clientes Java 1.21.4 a 1.21.11. Verifica tu versión concreta con un cliente antes de distribuir el paquete.
 
 1. Abre en Blockbench un proyecto **Java Block/Item**. Exporta el modelo de ítem como `model.json`. Guarda su único atlas PNG como `texture.png`. El exportador del plugin reasigna la referencia del atlas a su propio espacio de nombres.
 2. Guarda estos archivos en `plugins/UltimateItemsEditor/textures/models/martillo/`. Añade un `model-settings.json` como el siguiente.
@@ -68,7 +78,7 @@ El formato de carpeta de versiones anteriores sigue admitiendo un atlas PNG, un 
 
 ### Publicación y recuperación
 
-El ZIP se reconstruye fuera del hilo principal cuando cambian los archivos. Los nombres incorporan el SHA-1 del contenido. Una carpeta con errores se excluye y se detalla en `/ie textures status`. Cuando una selección deja de estar en un paquete válido, su definición usa el modelo vanilla. El cliente que rechaza el paquete también conserva la vista vanilla. Apagar el módulo y reiniciar retira la distribución. El ítem conserva su selección guardada para cuando vuelvas a activarla.
+El ZIP se reconstruye fuera del hilo principal cuando cambian los archivos. Los nombres incorporan el SHA-1 del contenido. Una carpeta con errores se excluye y se detalla en `/ie textures status`. Cuando una selección deja de estar en un paquete válido, su definición usa el modelo vanilla. El cliente que rechaza el paquete también conserva la vista vanilla. Apagar el módulo y ejecutar `/ie reload` retira la distribución. Si la configuración de entrega y el ZIP siguen iguales, una recarga conserva las sesiones del paquete. Usa `/ie textures reload` para regenerar un ZIP borrado o dañado. El ítem conserva su selección guardada para cuando vuelvas a activarla.
 
 Para distribuir automáticamente, habilita `textures.http.enabled`. El servidor HTTP integrado escucha en loopback por defecto y sirve únicamente los ZIP del módulo. Configura `textures.pack-url-base` con la URL pública que llegue a ese servicio, como `https://pack.ejemplo.com/uie/` si tu proxy elimina el prefijo `/uie/` al reenviar al puerto local 8787. Sin un servicio HTTP accesible por el jugador, el módulo puede generar y comprobar los ZIP en disco. Si sirves los archivos mediante otro alojamiento, publica cada ZIP con su nombre exacto antes de enviarlo al cliente.
 
@@ -82,14 +92,14 @@ El paquete sustituye las definiciones vanilla de los materiales que usa y añade
 | Guardar una copia reutilizable | Usa `/ie save espada_evento`, selecciona una categoría y espera la confirmación. Recupérala con `/ie get espada_evento`. |
 | Probar un encantamiento custom con una espada | Usa `/ie enchant book blood_pact 2` y aplica la ficha según su lore. Para probar el efecto directamente, sostén la espada y ejecuta `/ie tag enchant blood_pact 2`. |
 | Entregar un premio desde una caja | Crea y prueba el premio con `/ie consumable quick`. Configura la caja para ejecutar `/ie consumable give` con el nombre del jugador. |
-| Revisar una instalación | Usa `/ie version`, `/ie modules` y `/ie rules errors`. |
+| Revisar una instalación | Usa `/ie status` para ver carga y errores, `/ie version` para ver la compilación y `/ie modules` para comprobar los núcleos. |
 
 Ejecuta `/ie language spanish` para seleccionar los mensajes en español. Los textos ya escritos en objetos permanecen hasta que los edites o regeneres su apariencia.
 
 ## Instalación y actualización
 
 1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-3.0.3.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+2. Coloca `UltimateItemsEditor-3.0.4.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
 El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de
@@ -203,7 +213,9 @@ En 2.3.0 el catálogo muestra el nombre gris y el nivel en números romanos al p
 - En config.yml, `custom-enchant-display.max-per-item` limita encantamientos del catálogo (0 sin límite). En esa sección puedes cambiar `roman`, `glint` y `enabled`.
 - Tras `/ie rules reload`, usa `/ie tag refresh` con el objeto antiguo en la mano. Los cambios de aspecto no recorren inventarios. Los límites y conflictos se validan en nuevas aplicaciones. Para quitar la presentación antes de apagar el módulo, desactiva la visualización y actualiza los objetos.
 
-1. Activa `modules.custom-enchantments: true` y reinicia. Deja `modules.triggers: true` para ejecutarlos.
+Sostén un objeto y abre `/ie enchant help`. En **Para tu objeto** puedes consultar niveles actuales, mejoras, tiempos de espera y conflictos del catálogo para ese material. La consulta es pública y de solo lectura. Las categorías permiten comparar los tipos de equipo sin tenerlos a mano.
+
+1. Activa `modules.custom-enchantments: true` y ejecuta `/ie reload`. Deja `modules.triggers: true` para ejecutarlos.
 2. Abre **`/ie edit` → Encantamientos custom → Catálogo de encantamientos**. El menú muestra las opciones compatibles con el material y los encantamientos ya aplicados.
 3. Elige el nivel o quita uno existente. También puedes ejecutar `/ie tag enchant <id> <nivel>` con el ítem en la mano. El nivel `0` elimina la etiqueta. `/ie tag info` muestra las etiquetas instaladas.
 
@@ -418,15 +430,20 @@ Las rarezas válidas son `common`, `uncommon`, `rare`, `epic` y `legendary`. Los
 
 - Las reglas se indexan por evento e ID. El motor filtra por ranura y material antes de leer los metadatos y reutiliza etiquetas ya interpretadas.
 - Los efectos opcionales costosos, como explosiones, daño de área, invocaciones, proyectiles extra y cambios de terreno, comparten una cola y un presupuesto por tick. Los efectos pendientes pueden caducar bajo saturación. `/ie rules stats` muestra cuántos se descartaron.
-- Las reglas periódicas distribuyen los jugadores entre varios ticks del intervalo. La excavación tiene su propio presupuesto de **24 bloques candidatos por tick**. Omite chunks descargados y usa los eventos normales de rotura. Agáchate para minar un solo bloque.
+- Las reglas periódicas distribuyen los jugadores entre varios ticks del intervalo. La excavación tiene su propio presupuesto de **24 candidatos o 2 ms por tick** de forma predeterminada. Se comprueba el tiempo entre candidatos, por lo que un evento costoso puede superar el presupuesto. Omite chunks descargados y usa los eventos normales de rotura. Agáchate para minar un solo bloque.
 - La extracción de vetas tiene un límite de 48 bloques adicionales y la tala de 96. Las explosiones de flechas y creepers guardianes afectan a entidades. El daño de área está limitado a ocho objetivos cercanos y evita encadenar más efectos de combate del catálogo.
 - El gestor conserva los ítems guardados en memoria y escribe las operaciones de guardado y borrado en segundo plano.
 
 | Opción en `enchantment-performance` | Predeterminado | Qué ajusta |
 | --- | --- | --- |
+| `mining-per-tick` | `24` | Candidatos de excavación por tick entre todos los jugadores, de 1 a 96. |
+| `mining-micros` | `2000` | Tiempo objetivo de excavación por tick en microsegundos, de 250 a 10000. |
+| `drops-per-tick` | `256` | Entidades en un lote de recogida y fundición, de 16 a 2048. El exceso sigue en el mundo. |
 | `work-per-tick` | `64` | Presupuesto ponderado de trabajo por tick. Acepta 32–256. |
 | `max-queued-effects` | `256` | Capacidad de la cola. Acepta 16–1024. |
 | `periodic-spread-ticks` | `8` | Ticks en los que se reparten las comprobaciones. Acepta 1–20, hasta el intervalo base. |
+
+Autorecogida y Autofundición usan una sola tarea para el lote de eventos. Se conservan las cantidades, las restricciones de propietario y los objetos personalizados. Al llegar al límite, el plugin deja los drops de ese evento sin tocar. En `/ie status`, los descartes suman operaciones omitidas por límites, caducidad de efectos o errores de entrega. El contador se reinicia al cargar el catálogo. Comprueba también `/ie textures status` para ver los archivos rechazados. El tiempo del paquete corresponde a la compilación en segundo plano.
 
 Recarga con `/ie rules reload`. Los límites controlan el trabajo programado por el plugin. El impacto en MSPT depende del equipo, la población y los demás plugins.
 
@@ -553,6 +570,8 @@ Usa `/ie per-reload <núcleo> [núcleo...]` para refrescar una parte concreta. T
 | `/ie per-reload textures` | Regenera el ZIP en segundo plano e informa de los modelos válidos y rechazados. |
 | `/ie per-reload templates language` | Relee las plantillas, los estilos y los mensajes, que comparten el mismo servicio. |
 
+Cuando el catálogo ya está activo y va a seguir activo, `/ie reload`, `/ie rules reload` y `/ie per-reload custom-enchantments` comprueban el YAML y sus reglas antes de desmontar el catálogo. Corrige el primer error indicado y repite la recarga. En la primera instalación, revisa `/ie status` por si el archivo contiene entradas rechazadas.
+
 La recarga completa cierra las pantallas antiguas y cancela las solicitudes de entrada por chat. Usa `/ie reopen` para continuar un borrador cuando su módulo siga activo. Si otro plugin registra botones en la instancia del menú, debe volver a registrarlos tras una recarga completa.
 
 `/ie version` muestra el software, la compilación real que devuelve el servidor, la versión API y Java.
@@ -565,8 +584,10 @@ El permiso administrativo es **`ie.*`**. `/ie`, `/uie` y `/itemeditor` son alias
 | --- | --- |
 | `/ie textures reload`, `/ie textures status` | Regenerar el ZIP o consultar los modelos cargados y rechazados. |
 | `/uiepack [off]` | Solicitar o retirar el paquete opcional. |
+| `/ie status` | Consultar las colas de trabajo, errores, reglas suspendidas, paquete y objetos guardados. |
+| `/ie enchant help` | Abrir la guía pública de equipo y encantamientos. |
 | `/ie help`, `/ie version` | Consultar la ayuda y las versiones del plugin y del servidor. |
-| `/ie modules [ID] [on\|off]` | Revisar módulos efectivos y guardar cambios para el siguiente reinicio. |
+| `/ie modules [ID] [on\|off]` | Revisar módulos efectivos y guardar cambios que se aplican con `/ie reload`. |
 | `/ie backup [create\|list]`, `/ie restore <ID>` | Exportar, listar copias o registrar objetos de un archivo .uie. |
 | `/ie enchant book <id> <nivel>`, `/ie enchant powder`, `/ie enchant protector` | Recibir una ficha, polvo o protector en el inventario propio. |
 | `/ie edit`, `/ie reopen` | Abrir el editor o reabrir el último ítem. |
@@ -630,7 +651,7 @@ Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 21**. Con
 mvn clean package
 ```
 
-El JAR se genera en `target/UltimateItemsEditor-3.0.2.jar`.
+El JAR se genera en `target/UltimateItemsEditor-3.0.4.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.
@@ -686,6 +707,19 @@ Las comprobaciones de `checks/` son clases con `main` que se ejecutan por separa
 | `CatalogCheck` | Estructura de catálogo, altas y conservación de cambios al migrar. |
 | `EnchantTokenCheck` | Límites de las tiradas y validación de ajustes de fichas. |
 | `TexturePackCheck` | Modelos 3D, fotogramas, ZIP reproducible y aspecto vanilla ante modelos inválidos. |
+| `FlatModelsCheck` | BBModel, OBJ, JSON, índices por material y límite de 128 modelos con archivos de ajustes. |
+| `CatalogRuntimeCheck` | MockBukkit, carga de las reglas, 249 niveles, lore, recargas inválidas, lotes de drops, Toque de Seda, inventario parcial y saturación de la cola. |
+| `SelectionCheck` | Añadir y retirar el modelo de los metadatos de un pico encantado sin alterar los demás campos. |
 | `ArchiveCheck` | Exportación, lectura, integridad y persistencia de categorías. |
+
+El flujo de GitHub Actions `.github/workflows/texturas-3.yml` contiene los comandos reproducibles. Usa un classpath separado para las pruebas de `checks/runtime`, con las dependencias de `checks/runtime/pom.xml`. Las pruebas de metadatos trabajan sobre ItemMeta porque el simulador omite el componente del modelo al clonar. La prueba de saturación presenta 10 000 operaciones a una cola, sin simular tráfico de jugadores.
+
+#### Prueba de aceptación en Paper
+
+1. Crea una copia con `/ie backup create`. Copia también la configuración y las carpetas de modelos e imágenes a un servidor de pruebas.
+2. Aplica `tunneler`, `auto_collect` y `autocook` a un pico, selecciona un modelo y guarda con `/ie save prueba_pack`. Reinicia y recupera con `/ie get prueba_pack`. Compara nombre, lore, nivel de cada encantamiento y selección.
+3. Entra con dos clientes. Acepta el paquete en uno y usa `/uiepack off` en el otro. Comprueba el aspecto en mano, inventario y suelo. Cambia el PNG, recarga y vuelve a comprobar ambos clientes.
+4. Mina piedra y menas cerca de una región protegida. Repite con el inventario lleno. Comprueba los drops y que los bloques protegidos siguen intactos.
+5. Con varios jugadores minando simultáneamente, anota los MSPT antes y durante la prueba y contrasta los descartes de `/ie status`. Ajusta un límite cada vez.
 
 Para cambios en eventos o inventarios, usa además un servidor de pruebas. Para validar la aplicación de fichas prueba una con éxito 100 %, otra con fallo normal y otra con destrucción 100 %. Repite la última con un protector de una carga. Verifica los objetos consumidos, el nivel de experiencia y el resultado al hacer clic normal en el yunque. En almacenamiento, exporta y restaura sobre una instalación que contenga un nombre duplicado y comprueba que el objeto anterior se conserva.

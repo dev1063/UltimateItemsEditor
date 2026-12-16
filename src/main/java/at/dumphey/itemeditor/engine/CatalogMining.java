@@ -17,6 +17,15 @@ import java.util.UUID;
 
 final class CatalogMining {
     private static final int MAX_JOBS = 64;
+    private static final int MAX_TUNNEL_LEVEL = 4;
+    private static final int[][] FACES = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+
+    private final TriggerEngine engine;
+    private final Queue<Job> jobs = new ArrayDeque<>();
+    private final Set<UUID> pending = new HashSet<>();
+    private BukkitTask worker;
+    private boolean breaking;
+
     private int blocksPerTick = 24;
     private long timeBudgetNanos = 2_000_000L;
     private long discarded;
@@ -31,14 +40,6 @@ final class CatalogMining {
 
     int pendingJobs() { return jobs.size(); }
     long discarded() { return discarded; }
-    private static final int MAX_TUNNEL_LEVEL = 4;
-    private static final int[][] FACES = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
-
-    private final TriggerEngine engine;
-    private final Queue<Job> jobs = new ArrayDeque<>();
-    private final Set<UUID> pending = new HashSet<>();
-    private BukkitTask worker;
-    private boolean breaking;
 
     CatalogMining(TriggerEngine engine) {
         this.engine = engine;

@@ -322,7 +322,7 @@ public final class Actions {
             return ctx -> {
                 final Entity e = target.resolve(ctx);
                 if (e != null) {
-                    e.setFireTicks(Math.max(e.getFireTicks(), ticks));
+                    e.setFireTicks(ctx.rule != null && ctx.rule.isCatalog() ? Math.max(e.getFireTicks(), ticks) : ticks);
                 }
             };
         });
