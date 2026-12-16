@@ -95,11 +95,15 @@ public final class CatalogRuntimeCheck {
             simulateDrop(player, block, new ItemStack(Material.RAW_IRON, 3));
             server.getScheduler().performTicks(2);
             require(player.getInventory().containsAtLeast(new ItemStack(Material.RAW_IRON), 3), "Silk Touch");
-            for (int i = 1; i < 36; i++) player.getInventory().setItem(i, new ItemStack(Material.DIRT, 64));
+            for (int i = 1; i < player.getInventory().getSize(); i++)
+                player.getInventory().setItem(i, new ItemStack(Material.DIRT, 64));
             player.getInventory().setItem(1, new ItemStack(Material.RAW_IRON, 63));
             var leftover = simulateDrop(player, block, new ItemStack(Material.RAW_IRON, 4));
             server.getScheduler().performTicks(2);
-            require(leftover.isValid() && leftover.getItemStack().getAmount() == 3, "Incorrect overflow");
+            require(leftover.isValid() && leftover.getItemStack().getAmount() == 3
+                    && player.getInventory().getItem(1).getAmount() == 64,
+                    "Incorrect overflow: " + leftover.isValid() + " · " + leftover.getItemStack() + " · "
+                            + player.getInventory().getItem(1) + " · " + catalog.workload());
             require(engine.getRuleErrors() == 0, "Runtime errors");
             System.out.println("Drop batch, owner, cancellation, metadata, Silk Touch and partial inventory OK");
             at.dumphey.itemeditor.textures.SelectionCheck.run(pick);

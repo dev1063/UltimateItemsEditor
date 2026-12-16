@@ -273,7 +273,8 @@ public final class UltimateItemsEditor extends JavaPlugin {
             editor.reloadMemory();
             report(sender, "memory", "cachés reconstruibles y pantallas limpiadas. Borradores y cooldowns conservados", true);
         }
-        if (all) {
+        if ((all || selected.contains("textures")) &&
+                (textures == null || !modules.active("textures") || !textures.sameDelivery())) {
             java.util.Set<java.util.UUID> optedIn = textures == null ? java.util.Set.of() : textures.optedPlayers();
             if (textures != null) textures.stop();
             textures = null;
@@ -282,6 +283,9 @@ public final class UltimateItemsEditor extends JavaPlugin {
                 textures.start();
                 textures.restoreOptedPlayers(optedIn);
             }
+        } else if (all) {
+            // The editor menu is new, but the live pack and player consent are still valid.
+            textures.registerMenu();
         }
         if (all || selected.contains("textures")) {
             if (textures != null) {

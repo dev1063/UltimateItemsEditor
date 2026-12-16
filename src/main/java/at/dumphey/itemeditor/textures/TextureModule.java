@@ -43,7 +43,20 @@ public final class TextureModule implements Listener {
     private volatile long buildMillis;
     private volatile String lastFailure;
     private boolean distributionFailed;
-    private boolean offerOnJoin;
+    private record Delivery(String url, boolean http, String bind, int port, boolean onJoin) {
+        static Delivery from(org.bukkit.configuration.Configuration config) {
+            return new Delivery(config.getString("textures.pack-url-base", "").trim(),
+                    config.getBoolean("textures.http.enabled", false),
+                    config.getString("textures.http.bind", "127.0.0.1"),
+                    config.getInt("textures.http.port", 8787), config.getBoolean("textures.offer-on-join", false));
+        }
+    }
+
+    private Delivery delivery;
+
+    public boolean sameDelivery() {
+        return !distributionFailed && !closed && Delivery.from(plugin.getConfig()).equals(delivery);
+    }
     private URI publicUrl;
     private HttpServer server;
     private ThreadPoolExecutor downloads;
@@ -55,16 +68,15 @@ public final class TextureModule implements Listener {
     }
 
     public void start() {
-        var config = plugin.getConfig();
-        offerOnJoin = config.getBoolean("textures.offer-on-join", false);
+        delivery = Delivery.from(plugin.getConfig());
         try {
-            String address = config.getString("textures.pack-url-base", "").trim();
+            String address = delivery.url();
             if (!address.isEmpty()) {
                 URI url = URI.create(address.endsWith("/") ? address : address + "/");
                 if (!Set.of("http", "https").contains(url.getScheme()) || url.getHost() == null
                         || url.getUserInfo() != null || url.getRawQuery() != null || url.getRawFragment() != null)
                     throw new IOException("textures.pack-url-base debe ser una URL HTTP(S) sin parámetros");
-                if (config.getBoolean("textures.http.enabled", false)) startHttp();
+                if (delivery.http()) startHttp();
                 publicUrl = url;
             }
         } catch (IOException | RuntimeException error) {
@@ -97,9 +109,8 @@ public final class TextureModule implements Listener {
     }
 
     private void startHttp() throws IOException {
-        var config = plugin.getConfig();
-        String bind = config.getString("textures.http.bind", "127.0.0.1");
-        int port = config.getInt("textures.http.port", 8787);
+        String bind = delivery.bind();
+        int port = delivery.port();
         server = HttpServer.create(new InetSocketAddress(InetAddress.getByName(bind), port), 16);
         downloads = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8), task -> {
             Thread thread = new Thread(task, "UltimateItemsEditor-Pack-HTTP");
@@ -227,8 +238,7 @@ public final class TextureModule implements Listener {
         if (closed) throw new InterruptedIOException("Texturas desactivadas");
         Path target = root.resolve(filename(next));
         boolean unchanged = current != null && current.digest().equals(next.digest());
-        if (unchanged && Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)
-                && Files.size(target) == next.zip().length && Arrays.equals(Files.readAllBytes(target), next.zip())) return;
+        if (unchanged && sameFile(target, next.zip())) return;
         Path tmp = Files.createTempFile(root, "pack-", ".tmp");
         try {
             Files.write(tmp, next.zip());
@@ -251,6 +261,20 @@ public final class TextureModule implements Listener {
             for (Player player : plugin.getServer().getOnlinePlayers())
                 if (optedIn.contains(player.getUniqueId())) offer(player);
         });
+    }
+
+    private static boolean sameFile(Path path, byte[] bytes) throws IOException {
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) != bytes.length) return false;
+        try (var input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] buffer = new byte[8192];
+            int offset = 0;
+            while (offset < bytes.length) {
+                int n = input.read(buffer);
+                if (n <= 0 || n > bytes.length - offset || !Arrays.equals(buffer, 0, n, bytes, offset, offset+n)) return false;
+                offset += n;
+            }
+            return input.read() == -1;
+        }
     }
 
     private void runMain(Runnable action) {
@@ -286,7 +310,7 @@ public final class TextureModule implements Listener {
     }
 
     @EventHandler public void onJoin(PlayerJoinEvent event) {
-        if (!offerOnJoin) return;
+        if (!delivery.onJoin()) return;
         optedIn.add(event.getPlayer().getUniqueId());
         offer(event.getPlayer());
     }
