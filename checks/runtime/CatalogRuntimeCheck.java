@@ -16,6 +16,19 @@ public final class CatalogRuntimeCheck {
             var file = plugin.getDataFolder().toPath().resolve("custom-enchantments.yml");
             Files.createDirectories(file.getParent());
             Files.copy(Path.of("src/main/resources/custom-enchantments.yml"), file);
+            var queue = new CatalogWorkQueue(plugin);
+            queue.loadLimits();
+            int[] processed = {0};
+            for (int i = 0; i < 10_000; i++) queue.offer(CatalogWorkQueue.AREA, () -> processed[0]++);
+            require(queue.pending() == 256 && queue.discarded() == 9744, "Queue capacity");
+            server.getScheduler().performTicks(1);
+            require(processed[0] == 4, "Tick budget");
+            server.getScheduler().performTicks(12);
+            require(queue.pending() == 0 && processed[0] + queue.discarded() == 10_000, "Backlog expiration");
+            queue.offer(CatalogWorkQueue.AREA, () -> { throw new AssertionError("Ran after stop"); });
+            queue.stop();
+            server.getScheduler().performTicks(2);
+            System.out.println("10,000 submissions: bounded queue, tick budget, expiration and shutdown OK");
             var engine = new TriggerEngine(plugin, false, true, false);
             engine.load();
             var catalog = engine.enchantCatalog();
@@ -80,9 +93,7 @@ public final class CatalogRuntimeCheck {
             server.getScheduler().performTicks(2);
             int count = java.util.Arrays.stream(player.getInventory().getStorageContents())
                     .filter(item -> item != null && item.getType() == Material.IRON_INGOT).mapToInt(ItemStack::getAmount).sum();
-            require(count == 60, "Batch/cancellation: " + catalog.workload()
-                    + " · " + java.util.Arrays.toString(player.getInventory().getStorageContents()) + " · "
-                    + recipe.getInputChoice() + " · " + new ItemStack(Material.RAW_IRON).hasItemMeta());
+            require(count == 60, "Expected 60 ingots, found " + count + " · " + catalog.workload());
             var custom = new ItemStack(Material.RAW_IRON);
             var customMeta = custom.getItemMeta();
             engine.tags().setItemId(customMeta, "protected_ore");

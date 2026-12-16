@@ -357,19 +357,19 @@ public final class TextureModule implements Listener {
         TexturePack.Build build = active;
         TexturePack.Model model = build == null ? null : build.byId().get(id);
         if (item == null || model == null || !model.materials().contains(item.getType().getKey().getKey())) return false;
-        return select(item, id);
+        ItemMeta meta = item.getItemMeta();
+        return meta != null && select(meta, id) && item.setItemMeta(meta);
     }
 
-    static String selected(ItemStack item) {
-        if (item == null || !item.hasItemMeta()) return "";
-        var strings = item.getItemMeta().getCustomModelDataComponent().getStrings();
+    static String selected(ItemMeta meta) {
+        if (meta == null) return "";
+        var strings = meta.getCustomModelDataComponent().getStrings();
         return !strings.isEmpty() && strings.get(0).startsWith(TexturePack.PREFIX)
                 ? strings.get(0).substring(TexturePack.PREFIX.length()) : "";
     }
 
-    static boolean select(ItemStack item, String id) {
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null || meta.hasItemModel()) return false;
+    static boolean select(ItemMeta meta, String id) {
+        if (meta.hasItemModel()) return false;
         var data = meta.getCustomModelDataComponent();
         List<String> strings = new ArrayList<>(data.getStrings());
         if (!strings.isEmpty() && !strings.get(0).isEmpty()
@@ -378,12 +378,10 @@ public final class TextureModule implements Listener {
         else strings.set(0, TexturePack.PREFIX + id);
         data.setStrings(strings);
         meta.setCustomModelDataComponent(data);
-        return item.setItemMeta(meta);
+        return true;
     }
 
-    static boolean reset(ItemStack item) {
-        if (item == null || item.getType().isAir()) return false;
-        ItemMeta meta = item.getItemMeta();
+    static boolean reset(ItemMeta meta) {
         if (meta == null) return false;
         var data = meta.getCustomModelDataComponent();
         List<String> strings = new ArrayList<>(data.getStrings());
@@ -394,7 +392,7 @@ public final class TextureModule implements Listener {
         if (strings.isEmpty() && data.getFloats().isEmpty() && data.getFlags().isEmpty() && data.getColors().isEmpty())
             meta.setCustomModelDataComponent(null);
         else meta.setCustomModelDataComponent(data);
-        return item.setItemMeta(meta);
+        return true;
     }
 
     boolean hasPack(Player player) { return loaded.contains(player.getUniqueId()); }

@@ -24,7 +24,7 @@ final class TexturePicker extends UiScreen {
     @Override protected void onUpdate() {
         ItemStack edited = getEditedItem();
         var models = module.compatible(edited);
-        String selected = TextureModule.selected(edited);
+        String selected = TextureModule.selected(edited == null ? null : edited.getItemMeta());
         boolean visible = module.hasPack(player);
         int pages = PageBar.pages(models.size(), PAGE_SIZE);
         page = Math.min(page, pages - 1);
@@ -47,7 +47,8 @@ final class TexturePicker extends UiScreen {
                 ItemBuilder.uiItem(Material.PAPER, "No hay modelos compatibles", "Revisa /ie textures status")));
         setItem(45, new ActionUiItem(this, player, ItemBuilder.uiItem(Material.BARRIER, "Volver al aspecto base"), () -> {
             modifyItem(item -> {
-                if (TextureModule.reset(item)) player.sendMessage("Aspecto base recuperado.");
+                var meta = item.getItemMeta();
+                if (TextureModule.reset(meta) && item.setItemMeta(meta)) player.sendMessage("Aspecto base recuperado.");
                 return item;
             });
             ItemEditor.INSTANCE.openHome(player);

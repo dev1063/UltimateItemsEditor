@@ -48,6 +48,9 @@ public final class FlatModelsCheck {
             Files.writeString(models.resolve("notes.txt"), "not a model");
             build = TexturePack.build(models);
             if (build.models().size() != 128 || !build.rejected().isEmpty()) throw new AssertionError(build.rejected());
+            if (build.byMaterial().get("emerald").size() != 127 || build.byId().size() != 128
+                    || !build.byMaterial().get("netherite_pickaxe").equals(java.util.List.of(build.byId().get("martillo"))))
+                throw new AssertionError("Wrong material index");
             Files.writeString(models.resolve("extra.obj"), "");
             try {
                 TexturePack.build(models);
