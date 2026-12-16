@@ -2,6 +2,10 @@
 
 Editor de ítems para Minecraft Java. Permite personalizar y guardar ítems, crear consumibles y habilidades, y aplicar **100 encantamientos personalizados**. El editor se abre con `/ie edit`. Basado en Item Editor 2 de Dumphey.
 
+**3.1.1** incorpora el taller de libros, la armería y los respaldos `.uie` v2. Los menús públicos son `/ie enchant`, `/ie enchant help` y `/ie armor`. Nunca concedas `ie.*` para dar acceso a un menú de jugador.
+
+- [Reservar encantamientos para premios](#reservar-encantamientos-para-premios)
+- [Armería](#armería)
 - [Modelos y texturas 3D](#modelos-y-texturas-3d)
 - [Primeros cinco minutos](#primeros-cinco-minutos)
 - [Instalación y actualización](#instalación-y-actualización)
@@ -99,7 +103,7 @@ Ejecuta `/ie language spanish` para seleccionar los mensajes en español. Los te
 ## Instalación y actualización
 
 1. Usa **Java 21** y un servidor compatible con la **API de Spigot 1.21.4**, que es la versión contra la que se compila el proyecto.
-2. Coloca `UltimateItemsEditor-3.0.4.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
+2. Coloca `UltimateItemsEditor-3.1.1.jar` en `plugins/` e inicia el servidor. El plugin crea `plugins/UltimateItemsEditor/`.
 3. Da el permiso `ie.*` a los administradores que usarán el editor. En el juego, sostén un ítem y ejecuta `/ie edit`.
 
 El mismo JAR comprueba las capacidades de Bukkit al arrancar. En APIs antiguas omite el catálogo de
@@ -123,12 +127,13 @@ Si vienes de **Item Editor 2**, retira su JAR para evitar el conflicto por `/ie`
 | `modules.custom-enchantments` | `true` | Catálogo, aplicación, adquisición y reglas de encantamientos personalizados. |
 | `modules.saved-items` | `true` | Carga y comandos de objetos guardados. Apagarlo conserva los archivos. |
 | `modules.templates` | `true` | Plantillas, estilos y comandos de plantillas. Requiere vanilla y API moderna. |
+| `modules.armor-sets` | `false` | Armería, fabricación, cristales, ascenso y poderes. Requiere componentes. |
 | `modules.components` | `true` | Componentes y acceso a sets de armadura. Requiere vanilla y API moderna. |
 | `modules.editors.<opción>` | `true` | Un interruptor por botón vanilla, por ejemplo `modules.editors.potions`. |
 | `modules.rule-files` | `true` | Carga de reglas independientes en rules/. |
 | `modules.placeholderapi` | `true` | Sustituciones con PlaceholderAPI. |
 
-Consulta `/ie modules` para ver el estado actual. Usa TAB para elegir una de las 24 claves y guarda con `/ie modules editors.lore off` o `/ie modules consumables on`. Un asterisco indica ajustes pendientes. Ejecuta /ie reload para aplicarlos o reinicia el servidor. Las pestañas desactivadas se ocultan.
+Consulta `/ie modules` para ver el estado actual. Usa TAB para elegir una de las claves disponibles y guarda con `/ie modules editors.lore off` o `/ie modules consumables on`. Un asterisco indica ajustes pendientes. Ejecuta /ie reload para aplicarlos o reinicia el servidor. Las pestañas desactivadas se ocultan.
 
 Al actualizar a 2.3.1, se guarda una copia config-pre-2.3.1-*.bak antes de migrar las claves antiguas. Si cualquiera de los dos controles anteriores de consumibles estaba desactivado se conserva ese estado. Usa booleanos sin comillas.
 
@@ -150,7 +155,7 @@ Al actualizar a 2.3.1, se guarda una copia config-pre-2.3.1-*.bak antes de migra
 
 El guardado conserva una copia del ítem del momento en que ejecutaste el comando y confirma el resultado cuando termina la escritura en disco. Los ítems de versiones anteriores aparecen en **Sin categoría**. Desde la ficha de un ítem, usa **Mover de categoría** para reasignarlo. `/ie get <nombre>`, `/ie give` y `/ie list plain` siguen funcionando por nombre.
 
-Cambia las categorías en `plugins/UltimateItemsEditor/config.yml` y reinicia el servidor. Vienen preparadas **Armas**, **Armaduras**, **Herramientas**, **Consumibles**, **Materiales** y **Otros**. Si tu archivo ya existía, añade la sección `saved-item-categories` para personalizarla. Incluye en la sección cada categoría que quieras mostrar.
+Cambia las categorías en `plugins/UltimateItemsEditor/config.yml` y usa `/ie reload`. Vienen preparadas **Armas**, **Armaduras**, **Herramientas**, **Consumibles**, **Materiales** y **Otros**. Si tu archivo ya existía, añade la sección `saved-item-categories` para personalizarla. Incluye en la sección cada categoría que quieras mostrar.
 
 ```yaml
 saved-item-categories:
@@ -176,21 +181,82 @@ En APIs con soporte moderno, **Ítems especiales → Componentes nativos** permi
 velocidad de herramientas, durabilidad, rareza vanilla, `CustomModelData` y brillo. Los modelos necesitan un
 paquete de recursos.
 
-Los conjuntos de armadura se activan con `modules.armor-sets: true` y un reinicio. Edita `armor-sets.yml`
-para definir bonos por número de piezas, y asigna su ID a las piezas desde **Componentes nativos → Conjunto de
-armadura**. Los valores se acumulan a partir del umbral. Usa `exact: true` para un bono que solo se aplica al vestir
-ese número de piezas. Una pieza puede ser un élitro. Los bonos de atributo se actualizan al detectar un cambio
-de equipo. Si Paper expone su evento de armadura, se actualizan al tick siguiente. En Spigot se comprueban
-durante el segundo, repartiendo jugadores entre ticks.
+## Armería
+
+1. Activa `modules.vanilla`, `modules.components` y `modules.armor-sets`. Con los dos primeros ya activos, basta con `/ie modules armor-sets on` y `/ie reload`.
+2. Abre `/ie armor`. Selecciona un conjunto y revisa las cuatro piezas, la estrella de bonos, los cristales y el fragmento. Las marcas verdes indican los requisitos alcanzados con tu equipo actual.
+3. Pulsa una pieza, fragmento o cristal con precio para abrir la confirmación. Necesitas los materiales sin personalizar, los niveles indicados y espacio para el resultado. `ie.armory` y `ie.armory.craft` se conceden por defecto. Retira el segundo permiso si solo quieres permitir consultas.
+4. Abre tu inventario personal, toma el cristal con el cursor y haz clic derecho en una pieza. El rango de partida debe coincidir. Cada mejora sustituye los atributos del rango anterior. Elige `base → forjado → bastion → abisal` para defensa o `base → forjado → brisa → vendaval` para movilidad.
+5. Cada pieza admite un fragmento de su propio conjunto. Las cuatro piezas ascendidas desbloquean el bono avanzado y el segundo poder. El ascenso es independiente del rango.
+
+| ID | Especialidad | Poder completo | Poder de ascenso |
+| --- | --- | --- | --- |
+| `guardian` | Defensa | Regeneración al recibir daño | Resistencia |
+| `cantera` | Minería | Prisa al minar | Visión nocturna |
+| `tempestad` | Combate | Velocidad al golpear | Fuerza |
+| `arrecife` | Exploración acuática | Visión nocturna al minar | Respiración acuática al recibir daño |
+
+Ejemplos para administración y consolas de recompensas con un jugador conectado
+
+```text
+/ie armor give Steve set guardian
+/ie armor give Steve set cantera helmet
+/ie armor give Steve crystal forjado 4
+/ie armor give Steve shard guardian 4
+```
+
+El conjunto completo requiere cuatro huecos libres. Las partes individuales son `helmet`, `chestplate`, `leggings` y `boots`. También puedes vincular una pieza desde **Componentes nativos → Conjunto de armadura**.
+
+Personaliza [armory.yml](src/main/resources/armory.yml) y ejecuta `/ie per-reload armor-sets`. Usa `enabled: false` en un conjunto para retirarlo o dentro de `recipe` y `shard-recipe` para retirar solo esa receta. La receta de un conjunto cobra por pieza. Cada receta admite un ingrediente, de 1 a 256 unidades y de 0 a 1.000 niveles. En `pieces.chestplate` se admite `ELYTRA`. Cada bono admite `pieces` de 1 a 4 y `exact: true` para exigir justo esa cantidad. Los poderes usan `hit`, `hurt` o `mine`, porcentaje de 1 a 100 y tiempos en segundos. La recarga rechaza rutas circulares y mantiene la biblioteca activa si la nueva falla.
+
+Paper puede notificar cambios de armadura para el tick siguiente. La revisión de seguridad reparte los jugadores a lo largo de 20 ticks. Se retiran los atributos al desequipar, morir o apagar el módulo. Los efectos de poción concedidos duran hasta su vencimiento. Esta armería tiene sus propios identificadores y archivo. `armor-sets.yml` y las piezas de la armería anterior no se convierten automáticamente.
 
 ## Encantamientos personalizados
 
+### Reservar encantamientos para premios
+
+Edita las claves existentes de `config.yml` sin duplicar la sección. Este ejemplo reserva dos encantamientos y permite comprar libros y forjarlos, con el reciclaje desactivado.
+
+```yaml
+custom-enchant-acquisition:
+  blacklist: [viper, revive]
+workshop:
+  shop-enabled: true
+  forge-enabled: true
+  recycling-enabled: false
+```
+
+Usa `/ie per-reload custom-enchantments` y revisa `/ie enchant help`. Las entradas exclusivas siguen visibles e identificadas. La lista se aplica a todos los niveles. Quedan fuera de la mesa, los bibliotecarios (incluidas las ofertas antiguas del plugin), los libros sellados, la forja y el pergamino de extracción. Una rareza vacía desaparece de la tienda. Si ya tenías un libro sellado de esa rareza, lo conservas.
+
+- `blacklist: []` permite todo. `blacklist: ['*']` reserva todo. Un formato de lista inválido suspende la adquisición pública. Revisa los avisos sobre IDs desconocidos en consola.
+- Para un premio, usa `/ie enchant give Steve book viper 2` desde consola o con `ie.*`. El jugador puede aplicar y transferir el libro. Los efectos y objetos existentes siguen activos. La lista controla las fuentes del plugin y no impide intercambios, regalos externos ni la edición administrativa.
+- Para retirar por completo un efecto, usa `enabled: false` en su entrada de `custom-enchantments.yml`. Para retirarlo solo de las ventas, se puede quitar la oferta de su rareza poniendo su `price` a 0. Esto afecta a toda esa rareza.
+
+### Taller y progresión
+
+Con `ie.workshop` (por defecto), abre `/ie enchant`. La tienda cobra niveles de experiencia. Los libros sellados y el polvo misterioso se abren con clic derecho al aire. Las tasas se sortean dentro de los rangos de la rareza al revelar el libro. Configura los precios y rangos en [workshop](src/main/resources/config.yml). Las cinco rarezas de fábrica cuestan 3, 6, 10, 16 y 24 niveles.
+
+- **Forja.** Lleva un libro del mismo ID y nivel en cada mano. Confirma para crear uno del nivel siguiente con el mejor éxito y el menor riesgo de ambos. El precio es el nivel resultante multiplicado por `forge-per-level`.
+- **Reciclaje.** La confirmación destruye el objeto o libro de la mano principal. Recibes polvo misterioso y puntos de XP según la suma de niveles del catálogo, hasta 64 niveles contabilizados por objeto. `recycling-xp` fija los puntos por nivel.
+- **Capacidad.** `custom-enchant-display.max-per-item` vale 4 en instalaciones nuevas. `workshop.extra-slots` permite 4 ranuras adicionales. Si conservas un límite de 0, tendrás capacidad ilimitada y el cristal carecerá de uso.
+- **Activación.** En el catálogo v7, `activation: [25, 28, 31]` representa el porcentaje de activación en cada uno de tres niveles después de cumplir las condiciones. Si se omite, la activación es del 100 % tras las condiciones. Para un mismo evento de equipo se evalúa una vez el nivel más alto de cada encantamiento. La muerte procesa las piezas por separado y los eventos sobre un objeto concreto usan ese objeto. Un activador alternativo comparte la espera del principal.
+
 ### Libros, fichas, polvo y protectores
 
-- `/ie enchant book blood_pact 2` entrega la ficha de prueba. `/ie enchant powder` y `/ie enchant protector` entregan los consumibles. Los comandos requieren el permiso de administración del editor.
-- El lore muestra las probabilidades y los controles disponibles. La ficha se gasta en cada intento válido. La probabilidad que sobra es un fallo normal que conserva el equipo. El yunque cobra niveles y usa las mismas tasas.
-- Aplica el polvo en el inventario sobre una ficha individual. Cada polvo añade puntos de éxito hasta llegar a 100 y reduce la destrucción cuando la suma superaría 100.
-- Aplica el protector en el inventario sobre equipo compatible. Pierde una carga al salvar el equipo. Para habilitar destrucción de equipo usa `custom-enchant-acquisition.inventory.destruction-mode: item` en config.yml. El modo predeterminado `enchantment` conserva el equipo.
+Prueba `/ie enchant book blood_pact 2` o `/ie enchant give Steve sealed_rare`. Usa `sealed_common`, `sealed_uncommon`, `sealed_rare`, `sealed_epic` y `sealed_legendary` para los libros sellados. Aplica los consumibles con el cursor en el inventario personal sobre una única pieza o ficha.
+
+| Suministro de `/ie enchant` | Uso |
+| --- | --- |
+| `powder` | Aumenta el éxito del libro hasta el 100 %. |
+| `safety` | Reduce el porcentaje de destrucción si falla. |
+| `reroll` | Vuelve a sortear ambas cifras dentro de la rareza. Puede empeorar el libro. |
+| `protector` | Se aplica al equipo y gasta una carga cuando evita su destrucción. |
+| `slot` | Añade una ranura al equipo. |
+| `extract` | Retira un encantamiento público aleatorio y entrega un libro de ese nivel con nuevas tasas. Requiere espacio libre. |
+| `mystery` | Da polvo de éxito, estabilidad o ceniza. |
+
+**Riesgo en instalaciones nuevas.** `custom-enchant-acquisition.inventory.destruction-mode: item` permite perder el equipo. Si prefieres que solo se gaste la ficha, conserva o elige `enchantment`. Revisa esta clave antes de abrir el taller.
+
 - Configura el material, la probabilidad y los métodos de cada encantamiento dentro de su entrada en custom-enchantments.yml. Ejemplo de sección para añadir dentro de blood_pact:
 
 ```yaml
@@ -333,7 +399,7 @@ Los encantamientos usan etiquetas persistentes del plugin. El catálogo toma com
 
 ## Adquisición, libros y rarezas
 
-Mesa y bibliotecarios se activan por separado. Coloca estos ajustes en `plugins/UltimateItemsEditor/config.yml` y ejecuta `/ie rules reload`. Si el módulo de encantamientos estaba desactivado, actívalo y reinicia primero.
+Mesa y bibliotecarios se activan por separado. Coloca estos ajustes en `plugins/UltimateItemsEditor/config.yml` y ejecuta `/ie rules reload`. Si el módulo de encantamientos estaba desactivado, actívalo y usa `/ie reload` primero.
 
 ```yaml
 custom-enchant-acquisition:
@@ -369,9 +435,9 @@ custom-enchant-acquisition:
 | Éxito | Se aplica el encantamiento y se consume el libro. |
 | Destrucción en modo `enchantment` | Se destruye el libro y conservas el ítem con sus encantamientos anteriores. |
 | Destrucción en modo `item` | Se gasta la ficha. Si hay protector, conserva el objeto y gasta una carga. Sin cargas, se destruye el objeto. |
-| Fallo sin destrucción | Se gasta la ficha y conservas el objeto. Es el porcentaje que queda hasta 100. |
+| Fallo sin destrucción | Se gasta la ficha y conservas el objeto. Se produce cuando fallan ambas tiradas. |
 
-Una sola tirada decide el resultado. Si éxito y destrucción suman más de 100, el plugin reduce la probabilidad efectiva de destrucción y lo registra en consola.
+Primero se sortea el éxito. Solo tras un fallo se usa el porcentaje de destrucción. Con un 70 % de éxito y un 30 % de destrucción condicional en modo `item`, hay un 9 % de riesgo para el equipo sin proteger y un 21 % de fallo normal. El yunque consume los niveles del intento válido.
 
 **Dos manos:** lleva la ficha en la mano principal y el equipo en la secundaria. Agáchate y haz clic derecho al aire.
 
@@ -492,6 +558,43 @@ En **Comportamiento → Ítems personalizados**, crea una definición y añade h
 /ie customitem give espada_ardiente Steve 1
 ```
 
+### Personalizar una definición sin rehacerla
+
+`/ie customitem style <id> <campo> <valor>` cambia el modelo de las próximas entregas. Conserva las habilidades, el material y las etiquetas. Las copias ya entregadas mantienen su aspecto. Las plantillas del editor siguen usando `/ie template apply` y `/ie template reset`.
+
+| Campo | Valor |
+| --- | --- |
+| `name` | Texto con colores o `reset` para quitar el nombre |
+| `lore-add` y `lore-remove` | Texto de una línea nueva o posición de una línea existente, empezando en 1 |
+| `unbreakable` y `hide-attributes` | `true` o `false` |
+| `glint` | `true`, `false` o `reset` para volver al comportamiento automático en API moderna |
+| `leather-color` | Color RGB de seis dígitos como `#00D8CE` para armadura de cuero |
+
+Ejemplo con un objeto en la mano principal
+
+```text
+/ie customitem create aleta
+/ie customitem style aleta name &bAleta de arrecife
+/ie customitem style aleta lore-add &7Clic derecho bajo el agua para impulsarte
+/ie customitem style aleta glint true
+/ie customitem skill add aleta bucear INTERACT dash 1.2
+/ie customitem skill condition aleta bucear click right
+/ie customitem skill condition aleta bucear in-water true
+/ie customitem skill action aleta bucear air 100
+/ie customitem skill set aleta bucear cooldown 6s
+/ie customitem give aleta Steve 1
+```
+
+| Acción | Parámetro y efecto |
+| --- | --- |
+| `dash` | Impulso de 0.1 a 2.5 en la dirección de la mirada con límite vertical. No funciona en vehículo o planeando. |
+| `air` y `thaw` | De 1 a 1200 ticks de aire recuperado o de congelación retirada. |
+| `cleanse` | Elimina un efecto específico del portador, por ejemplo `poison`. |
+| `extinguish` | Apaga el fuego de `self` o `target`. |
+| `experience` | Entrega entre 1 y 10.000 puntos de experiencia. Usa condiciones y tiempo de espera para controlar la economía. |
+
+Las condiciones nuevas son `weather` (`clear`, `rain` o `thunder`), `in-water` y `on-fire` (booleanos) y `target-health-below` (porcentaje de la vida máxima del objetivo). Se pueden usar por comando y en YAML.
+
 ### Habilidades contra MythicMobs
 
 Con MythicMobs 5 instalado, reinicia el servidor para habilitar la integración opcional. Puedes apagarla con
@@ -550,11 +653,25 @@ rules:
 
 ## Copias de seguridad y traslado
 
-Con `ie.*` y `modules.saved-items: true`, ejecuta `/ie backup`. Espera la confirmación y guarda el archivo de `plugins/UltimateItemsEditor/backups/` fuera del servidor. El archivo comprimido .uie incluye los objetos registrados, sus nombres y sus identificadores de categoría. No incluye inventarios, definiciones de habilidades, consumibles, catálogos ni configuración de categorías. Conserva también esos YAML si utilizas funciones personalizadas.
+Con `ie.*` y `modules.saved-items: true` usa `/ie backup`, espera el mensaje de finalización y guarda el archivo `backups/<ID>.uie` fuera del servidor. Trata la copia como privada. Puede incluir ajustes y comandos. Úsala solo si conoces su procedencia y confías en ella.
 
-Copia el archivo sin descomprimir en la misma carpeta del servidor destino. Usa `/ie backup list` y después `/ie restore <ID>` con o sin extensión. Comprueba el resultado en `/ie list`. Los nombres existentes se omiten. No hace falta reiniciar. Si falla la escritura de algún objeto, revisa la consola y repite la importación para recuperar los que falten.
+| Operación | Resultado |
+| --- | --- |
+| `/ie backup` o `/ie backup create` | Crea una copia v2 con los objetos y archivos compatibles, incluso si solo hay definiciones. |
+| `/ie backup items` | Exporta solo los objetos guardados y sus categorías. |
+| `/ie backup list` | Muestra los identificadores de las copias disponibles. |
+| `/ie backup verify <ID>` | Valida el contenedor, controles de integridad, tamaños y nombres. Muestra versión y cantidades. La interpretación de objetos Bukkit se hace al restaurar. |
+| `/ie backup extract <ID>` | Extrae solo los archivos de apoyo en `backups/<ID>-files/` sin cargarlos ni reemplazar ficheros existentes. |
+| `/ie restore <ID>` | Valida todos los objetos antes de importar por lotes. Conserva los que ya existen. Admite copias v1 y v2. |
+| `/ie restore <ID> full` | También añade archivos de apoyo ausentes si la escritura de los objetos termina sin errores. Conserva los archivos existentes completos, incluso si solo les faltan algunas claves. |
 
-Usa solo copias propias de confianza. El archivo utiliza serialización Bukkit y requiere UltimateItemsEditor compatible y una versión de Minecraft compatible. Evita bajar de versión. Máximo 100 000 entradas y 128 MiB de registros antes de comprimir. La validación precede a la importación por lotes. No detengas el servidor durante el proceso.
+**Traslado.** Copia el `.uie` en `plugins/UltimateItemsEditor/backups/` del destino. Verifica y extrae primero. Compara los ajustes ya generados en el servidor nuevo con los de la copia, sobre todo `config.yml`, `armory.yml`, `custom-enchantments.yml` y las plantillas. Usa `full` para incorporar archivos ausentes. Integra los cambios deseados en los archivos que decidiste conservar y ejecuta `/ie reload`. Comprueba `/ie list`, `/ie status` y `/ie customitem errors`. Si una escritura falla, revisa la consola y repite la operación. Los registros ya importados se omiten.
+
+**Alcance.** Se incluyen las definiciones YAML de `customitems`, `consumables`, `rules`, `palettes`, `enchantsstyle` y `messages`, la configuración, los catálogos, las paletas raíz y las fuentes de modelos y texturas compatibles. Para omitir recursos gráficos usa `backups.include-textures: false`. No guarda inventarios de jugadores, mundos, paquetes compilados ni otras copias. Evita editar los archivos mientras se genera el respaldo.
+
+**Compatibilidad.** En Paper con serialización nativa, los nuevos objetos, habilidades y consumibles guardan los datos nativos del ítem, incluida su versión. Para restaurarlos usa Paper compatible de la misma versión o superior. Spigot mantiene el formato Bukkit cuando no ofrece la API nativa. El plugin conserva el lector de objetos antiguos. No se convierte toda la colección al arrancar. Antes de actualizar, conserva una copia previa del directorio del plugin para poder volver a la versión anterior.
+
+Los límites por copia son 100.000 objetos con 128 MiB de registros, más 4.096 archivos auxiliares con un máximo de 12 MiB por archivo y 64 MiB en total. El trabajo de disco y la compresión se hacen en segundo plano. Los objetos Bukkit se validan en el hilo del servidor por lotes. La integridad detecta corrupción accidental y no autentica al creador de la copia.
 
 ## Recarga del plugin
 
@@ -585,10 +702,11 @@ El permiso administrativo es **`ie.*`**. `/ie`, `/uie` y `/itemeditor` son alias
 | `/ie textures reload`, `/ie textures status` | Regenerar el ZIP o consultar los modelos cargados y rechazados. |
 | `/uiepack [off]` | Solicitar o retirar el paquete opcional. |
 | `/ie status` | Consultar las colas de trabajo, errores, reglas suspendidas, paquete y objetos guardados. |
+| `/ie enchant`, `/ie armor` | Taller y armería para jugadores. |
 | `/ie enchant help` | Abrir la guía pública de equipo y encantamientos. |
 | `/ie help`, `/ie version` | Consultar la ayuda y las versiones del plugin y del servidor. |
 | `/ie modules [ID] [on\|off]` | Revisar módulos efectivos y guardar cambios que se aplican con `/ie reload`. |
-| `/ie backup [create\|list]`, `/ie restore <ID>` | Exportar, listar copias o registrar objetos de un archivo .uie. |
+| `/ie backup [create\|items\|list\|verify\|extract]`, `/ie restore <ID> [full]` | Exportar, listar copias o registrar objetos de un archivo .uie. |
 | `/ie enchant book <id> <nivel>`, `/ie enchant powder`, `/ie enchant protector` | Recibir una ficha, polvo o protector en el inventario propio. |
 | `/ie edit`, `/ie reopen` | Abrir el editor o reabrir el último ítem. |
 | `/ie save <nombre>`, `/ie get <nombre>`, `/ie delete <nombre>` | Abrir el selector de guardado, obtener o borrar una entrada. |
@@ -611,7 +729,7 @@ Las rutas de esta tabla son relativas a `plugins/UltimateItemsEditor/`.
 | --- | --- |
 | `config.yml` | Módulos, idioma, categorías de ítems, plantillas, adquisición y rendimiento. |
 | `custom-enchantments.yml` | Catálogo, rarezas, niveles y efectos. |
-| `armor-sets.yml` | Bonos de atributo para conjuntos parciales y completos. |
+| `armory.yml` | Conjuntos, atributos, poderes, rangos y costes de fabricación. |
 | `rules/*.yml` | Reglas adicionales para eventos. |
 | `consumables/<id>.yml`, `customitems/<id>.yml` | Definiciones de consumibles e ítems con habilidades. |
 | `backups/*.uie` | Copias exportadas por `/ie backup`. |
@@ -627,13 +745,13 @@ Las plantillas pueden conservar el lore original según `keep-item-lore`. Volver
 | Síntoma | Qué revisar |
 | --- | --- |
 | El comando abre otro plugin | Prueba `/ultimateitemseditor` y comprueba si hay otro JAR que registra `/ie`. |
-| Falta una pestaña | Comprueba sus dependencias con `/ie modules` y reinicia tras cambiar interruptores. |
+| Falta una pestaña | Comprueba sus dependencias con `/ie modules` y aplica los interruptores con `/ie reload`. |
 | La ficha no se puede aplicar | Comprueba el material del equipo, que sea un objeto suelto, el nivel actual, los conflictos y el límite. |
 | El polvo o el protector no se aplica | Usa el inventario personal y el clic habilitado. Separa la ficha de la pila y comprueba que su éxito esté por debajo de 100 %. Para el protector, revisa que el equipo admita encantamientos del catálogo y que no lleve cargas activas. |
 | El protector nunca pierde cargas | Solo se gasta ante una tirada que destruiría el equipo. Comprueba el modo `item` y la tasa de destrucción efectiva. |
 | Una regla no se ejecuta | Consulta `/ie rules errors`. Revisa ranura, material, ID, evento, condiciones y cooldown. Si el evento fue cancelado por otro plugin, revisa sus permisos y regiones. |
 | Cambié los nombres o colores del catálogo y el equipo sigue igual | Recarga con `/ie rules reload` y actualiza el equipo sostenido con `/ie tag refresh`. |
-| Restauré la copia y faltan poderes | Copia también el catálogo y las definiciones YAML del servidor anterior. Si faltan categorías, revisa `saved-item-categories` y sus IDs. |
+| Restauré la copia y faltan poderes | Verifica los YAML extraídos y usa `/ie restore <ID> full` para los archivos que falten. Si faltan categorías, revisa `saved-item-categories` y sus IDs. |
 | La configuración parece ignorar los cambios | Revisa la indentación, los booleanos sin comillas, la ruta del archivo y el estado del módulo. |
 
 | Cambios | Cómo aplicarlos |
@@ -651,7 +769,7 @@ Abre `pom.xml` en IntelliJ IDEA como proyecto Maven y selecciona **JDK 21**. Con
 mvn clean package
 ```
 
-El JAR se genera en `target/UltimateItemsEditor-3.0.4.jar`.
+El JAR se genera en `target/UltimateItemsEditor-3.1.1.jar`.
 
 - **Editor:** `ItemEditor.INSTANCE.getEditorMenu()` permite registrar categorías con `registerCategory` y botones con `registerOption`. Para traducir una pestaña, usa `gui-cat-<id>` y `gui-cat-<id>-desc` en los mensajes. Los submenús pueden reutilizar `PageBar`.
 - **Reglas:** con un módulo de reglas activo, `ItemEditor.INSTANCE.getTriggerEngine()` expone `registerCondition` y `registerAction`. Registra las extensiones antes de recargar las definiciones para que puedan compilarlas.
@@ -710,7 +828,9 @@ Las comprobaciones de `checks/` son clases con `main` que se ejecutan por separa
 | `FlatModelsCheck` | BBModel, OBJ, JSON, índices por material y límite de 128 modelos con archivos de ajustes. |
 | `CatalogRuntimeCheck` | MockBukkit, carga de las reglas, 249 niveles, lore, recargas inválidas, lotes de drops, Toque de Seda, inventario parcial y saturación de la cola. |
 | `SelectionCheck` | Añadir y retirar el modelo de los metadatos de un pico encantado sin alterar los demás campos. |
-| `ArchiveCheck` | Exportación, lectura, integridad y persistencia de categorías. |
+| `ArchiveCheck` | Formatos v1 y v2, integridad, categorías, rutas y conservación de archivos existentes. |
+| `WorkshopCheck` y `ProgressionCheck` | Forja, extracción, reciclaje, rarezas, exclusividad, nivel más alto y conservación de habilidades. |
+| `ArmorCheck` y `NativeStackCheck` | Fabricación, rangos, ascenso, retirada de bonos y persistencia del ítem. |
 
 El flujo de GitHub Actions `.github/workflows/texturas-3.yml` contiene los comandos reproducibles. Usa un classpath separado para las pruebas de `checks/runtime`, con las dependencias de `checks/runtime/pom.xml`. Las pruebas de metadatos trabajan sobre ItemMeta porque el simulador omite el componente del modelo al clonar. La prueba de saturación presenta 10 000 operaciones a una cola, sin simular tráfico de jugadores.
 

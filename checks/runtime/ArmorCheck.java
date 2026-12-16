@@ -64,8 +64,10 @@ public final class ArmorCheck {
         inventory.setItem(0,metal);
         check(!armor.craft(player,price,reward) && player.getLevel() == 20,"Consumed named material");
         inventory.setItem(1,new ItemStack(org.bukkit.Material.NETHERITE_INGOT,2));
-        check(armor.craft(player,price,reward) && player.getLevel() == 4 && inventory.getItem(0).equals(metal)
-                && inventory.getItem(1).equals(reward),"Craft transaction");
+        check(armor.craft(player,price,reward),"Missing ingredient " + price + " found " + inventory.getItem(1));
+        check(player.getLevel() == 4, "Incorrect levels " + player.getLevel());
+        check(inventory.getItem(0).equals(metal),"Modified special metal");
+        check(inventory.getItem(1).equals(reward),"Missing result " + inventory.getItem(1));
         inventory.clear();
         var before = inventory.getArmorContents();
         var enabled = new ItemStack[4];

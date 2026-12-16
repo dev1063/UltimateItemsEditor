@@ -212,10 +212,11 @@ public final class ArmorSets implements Listener {
         if (player.isDead() || result == null || cost == null || player.getLevel() < cost.levels()) return false;
         int remaining = cost.count(), output = -1;
         ItemStack[] storage = inv.getStorageContents();
+        ItemStack ingredient = new ItemStack(cost.material());
         BitSet changed = new BitSet();
         for (int i=0; i<storage.length; i++) {
             ItemStack stack = storage[i];
-            if (remaining > 0 && stack != null && stack.getType() == cost.material() && !stack.hasItemMeta()) {
+            if (remaining > 0 && stack != null && stack.getType() == cost.material() && stack.isSimilar(ingredient)) {
                 int taken = Math.min(stack.getAmount(),remaining);
                 remaining -= taken;
                 storage[i] = stack.getAmount() == taken ? null : stack.clone();
