@@ -23,7 +23,7 @@ import java.util.Map;
 public class RuleCommands {
 
     private static final List<String> RULES_SUB = Arrays.asList("list", "info", "reload", "errors", "stats");
-    private static final List<String> TAG_SUB = Arrays.asList("item", "enchant", "info");
+    private static final List<String> TAG_SUB = Arrays.asList("item", "enchant", "info", "refresh");
 
     private TriggerEngine engine() {
         return ItemEditor.INSTANCE.getTriggerEngine();
@@ -162,6 +162,12 @@ public class RuleCommands {
         final ItemMeta meta = item.getItemMeta();
 
         switch (args[1].toLowerCase()) {
+            case "refresh":
+                if (engine().enchantCatalog().refresh(item)) {
+                    player.getInventory().setItemInMainHand(item);
+                    player.sendMessage(lang.prefixed("catalog-refreshed"));
+                }
+                break;
             case "item":
                 if (args.length < 3) {
                     player.sendMessage(lang.prefixed("tag-usage"));
@@ -201,7 +207,7 @@ public class RuleCommands {
                 }
                 final String enchantId = ItemTags.normalize(args[2]);
                 final EnchantCatalog catalog = engine().enchantCatalog();
-                if (catalog != null && catalog.get(enchantId) != null) {
+                if (catalog != null && (level == 0 || catalog.get(enchantId) != null)) {
                     if (!catalog.apply(item, enchantId, level)) {
                         player.sendMessage(lang.prefixed("catalog-incompatible"));
                         return;
@@ -260,6 +266,19 @@ public class RuleCommands {
             final List<String> options = new ArrayList<>(TAG_SUB);
             options.removeIf(option -> ItemEditor.INSTANCE.modules().disabledCommand("tag", option) != null);
             return filter(options, args[1]);
+        }
+        if (args.length >= 3 && args[1].equalsIgnoreCase("enchant") && engine().enchantCatalog() != null) {
+            EnchantCatalog catalog = engine().enchantCatalog();
+            List<String> choices = new ArrayList<>();
+            if (args.length == 3) {
+                for (EnchantCatalog.Entry entry : catalog.entries()) choices.add(entry.id());
+                return filter(choices, args[2]);
+            }
+            EnchantCatalog.Entry entry = catalog.get(ItemTags.normalize(args[2]));
+            if (args.length == 4 && entry != null) {
+                for (int i = 0; i <= entry.maxLevel(); i++) choices.add(String.valueOf(i));
+                return filter(choices, args[3]);
+            }
         }
         if (args.length == 3 && args[1].equalsIgnoreCase("item")) {
             return filter(Arrays.asList("clear"), args[2]);

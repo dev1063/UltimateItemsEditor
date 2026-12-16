@@ -126,7 +126,8 @@ public final class TriggerEngine {
         this.customEnchantments = customEnchantments;
         this.tags = new ItemTags(plugin);
         this.consumables = consumablesEnabled ? new ConsumableManager(this) : null;
-        this.customItems = customCommands ? new CustomItemManager(this) : null;
+        this.customItems = customCommands && (!(plugin instanceof at.dumphey.itemeditor.UltimateItemsEditor)
+                || ((at.dumphey.itemeditor.UltimateItemsEditor) plugin).modules().active("custom-items")) ? new CustomItemManager(this) : null;
         this.mythicMobs = new MythicMobLookup(plugin);
         Conditions.registerDefaults(this);
         Actions.registerDefaults(this);
@@ -230,27 +231,22 @@ public final class TriggerEngine {
     /** Reads the settings and rules/ and (un)registers listeners. Safe to call again to reload. */
     public void load() {
         shutdown();
-        enabled = plugin.getConfig().getBoolean("triggers.enabled", true);
+        enabled = customCommands || customEnchantments;
         maxRuleErrors = Math.max(1, plugin.getConfig().getInt("triggers.max-rule-errors", 5));
         periodicBaseTicks = Math.max(1, plugin.getConfig().getInt("triggers.periodic-base-ticks", 20));
         periodicSlices = Math.max(1, Math.min(periodicBaseTicks,
                 Math.min(20, plugin.getConfig().getInt("enchantment-performance.periodic-spread-ticks", 8))));
-        if (enabled && (customCommands || customEnchantments)) mythicMobs.load();
+        if (enabled) mythicMobs.load();
         if (consumables != null) {
             consumables.load();
         }
         final List<Rule> catalogRules = enchantCatalog == null ? Collections.emptyList() : enchantCatalog.load();
-        if (!enabled) {
-            plugin.getLogger().info("Triggers are disabled in config.yml (triggers.enabled).");
-            if (customCommands) {
-                customItems.load();
-            }
-            return;
-        }
-
-        if (!customCommands && !customEnchantments) return; // Consumables run on their own interaction listener.
+        if (!enabled) return; // Consumables have an independent interaction listener.
         final File folder = new File(plugin.getDataFolder(), "rules");
-        if (!folder.exists()) {
+        final boolean readFiles = plugin instanceof at.dumphey.itemeditor.UltimateItemsEditor
+                ? ((at.dumphey.itemeditor.UltimateItemsEditor) plugin).modules().ruleFiles()
+                : plugin.getConfig().getBoolean("modules.rule-files", true);
+        if (readFiles && !folder.exists()) {
             try {
                 plugin.saveResource("rules/examples.yml", false);
             } catch (IllegalArgumentException e) {
@@ -259,13 +255,13 @@ public final class TriggerEngine {
         }
         final RuleLoader loader = new RuleLoader(this);
         final List<Rule> loaded = new ArrayList<>(catalogRules);
-        loaded.addAll(loader.loadAll(folder));
+        if (readFiles) loaded.addAll(loader.loadAll(folder));
         disabledInFiles = loader.disabledCount();
         addRules(loaded);
         if (enchantCatalog != null) {
             enchantCatalog.startAcquisition();
         }
-        if (customCommands) {
+        if (customItems != null) {
             customItems.load();
         }
 
@@ -291,7 +287,7 @@ public final class TriggerEngine {
         if (consumables != null) {
             consumables.shutdown();
         }
-        if (customCommands) {
+        if (customItems != null) {
             customItems.shutdown();
         }
         for (Listener listener : listeners.values()) {

@@ -86,6 +86,27 @@ final class CatalogCombat implements Listener {
         });
         engine.registerCondition("catalog-test", (cfg, pc) -> {
             switch (String.valueOf(cfg)) {
+                case "submerged": return ctx -> ctx.player.getEyeLocation().getBlock().getType() == org.bukkit.Material.WATER;
+                case "rain": return ctx -> ctx.player.getWorld().hasStorm()
+                        && ctx.player.getLocation().getBlock().getLightFromSky() == 15;
+                case "ripe": return ctx -> {
+                    if (ctx.block == null) return false;
+                    switch (ctx.block.getType()) {
+                        case WHEAT: case CARROTS: case POTATOES: case BEETROOTS: case NETHER_WART:
+                            org.bukkit.block.data.BlockData data = ctx.block.getBlockData();
+                            if (!(data instanceof org.bukkit.block.data.Ageable)) return false;
+                            org.bukkit.block.data.Ageable crop = (org.bukkit.block.data.Ageable) data;
+                            return crop.getAge() == crop.getMaximumAge();
+                        default: return false;
+                    }
+                };
+                case "explosion": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.ENTITY_EXPLOSION)
+                        || cause(ctx, EntityDamageEvent.DamageCause.BLOCK_EXPLOSION);
+                case "freeze": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.FREEZE);
+                case "lava": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.LAVA);
+                case "drown": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.DROWNING);
+                case "wall": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.FLY_INTO_WALL);
+                case "lightning": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.LIGHTNING);
                 case "fall": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.FALL);
                 case "projectile": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.PROJECTILE);
                 case "enemy-sword": return CatalogCombat::enemySword;

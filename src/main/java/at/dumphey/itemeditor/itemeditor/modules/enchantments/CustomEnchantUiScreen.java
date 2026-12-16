@@ -82,7 +82,8 @@ public final class CustomEnchantUiScreen extends UiScreen {
             button(i % PAGE_SIZE, Material.ENCHANTED_BOOK, entry == null ? id : entry.name(),
                     () -> open(new CustomEnchantUiScreen(player, id, page)),
                     "ID: " + id, "Nivel aplicado: " + applied.getOrDefault(id, 0),
-                    entry == null ? "" : rarityLabel(entry.rarityKey()));
+                    entry == null ? "" : rarityLabel(entry.rarityKey()),
+                    entry == null ? "" : entry.description());
         }
         if (pages > 1) {
             final UiItem[] controls = PageBar.create(this, player, page, pages, "", next -> {

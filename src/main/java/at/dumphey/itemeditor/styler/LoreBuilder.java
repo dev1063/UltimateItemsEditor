@@ -54,6 +54,12 @@ public class LoreBuilder {
         this.metadata = metadata;
     }
 
+    private static at.dumphey.itemeditor.engine.EnchantCatalog catalog() {
+        at.dumphey.itemeditor.engine.TriggerEngine engine =
+                at.dumphey.itemeditor.itemeditor.ItemEditor.INSTANCE.getTriggerEngine();
+        return engine == null ? null : engine.enchantCatalog();
+    }
+
     public boolean apply(ItemStack item, Template template) {
         if (item == null || template == null || item.getType() == Material.AIR) {
             return false;
@@ -63,6 +69,7 @@ public class LoreBuilder {
             return false;
         }
 
+        if (catalog() != null) catalog().detach(meta);
         final StyleState previous = metadata.read(meta);
         final List<String> currentLore = currentLore(meta);
         final String currentName = meta.hasDisplayName() ? meta.getDisplayName() : null;
@@ -149,6 +156,7 @@ public class LoreBuilder {
 
         metadata.write(meta, new StyleState(template.getName(), baseName, baseLore, originalFlags, generatedName,
                 generatedHead, generatedTail));
+        if (catalog() != null) catalog().render(meta);
         item.setItemMeta(meta);
         return true;
     }
@@ -169,6 +177,7 @@ public class LoreBuilder {
             meta.setDisplayName(state.getOriginalName());
         } // else: the player renamed the item after the template; keep their name
 
+        if (catalog() != null) catalog().detach(meta);
         List<String> base = extractBase(currentLore(meta), state);
         if (base == null || (base.isEmpty() && !state.getOriginalLore().isEmpty())) {
             base = state.getOriginalLore();
@@ -179,6 +188,7 @@ public class LoreBuilder {
         setFlag(meta, ItemFlag.HIDE_ATTRIBUTES, (state.getOriginalFlags() & FLAG_ATTRIBUTES) != 0);
 
         metadata.clear(meta);
+        if (catalog() != null) catalog().render(meta);
         item.setItemMeta(meta);
         return true;
     }

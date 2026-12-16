@@ -15,6 +15,7 @@ public enum TriggerType {
     BLOCK_BREAK(true),
     BLOCK_DAMAGE(true),
     FISH_HOOK(true),
+    FISH_CATCH(true),
     ITEM_WEAR(true),
     INJURY(false),
     FLIGHT_USE(false),

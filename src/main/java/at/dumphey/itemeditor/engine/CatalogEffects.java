@@ -84,6 +84,9 @@ final class CatalogEffects implements Listener {
                 } else if (ctx.event instanceof EntityDeathEvent) {
                     final EntityDeathEvent event = (EntityDeathEvent) ctx.event;
                     event.setDroppedExp(scaleExperience(event.getDroppedExp(), factor));
+                } else if (ctx.event instanceof org.bukkit.event.player.PlayerFishEvent) {
+                    org.bukkit.event.player.PlayerFishEvent event = (org.bukkit.event.player.PlayerFishEvent) ctx.event;
+                    event.setExpToDrop(scaleExperience(event.getExpToDrop(), factor));
                 }
             };
         });
