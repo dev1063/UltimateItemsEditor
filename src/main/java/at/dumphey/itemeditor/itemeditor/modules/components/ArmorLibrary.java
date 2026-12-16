@@ -68,6 +68,22 @@ final class ArmorLibrary {
     record Tier(String id, String name, String from, List<List<Bonus>> stats) {}
     record Suit(String id, String name, String description, List<Material> pieces, List<Bonus> bonuses, List<Power> powers) {}
 
+    record Cost(Material material, int count, int levels) {
+        String label() {
+            String name = switch (material.name()) {
+                case "NETHERITE_INGOT" -> "lingote de netherita";
+                case "DIAMOND" -> "diamante";
+                case "PRISMARINE_CRYSTALS" -> "cristal de prismarina";
+                case "AMETHYST_SHARD" -> "fragmento de amatista";
+                case "ECHO_SHARD" -> "fragmento de eco";
+                case "BREEZE_ROD" -> "vara de brisa";
+                case "HEART_OF_THE_SEA" -> "corazón del mar";
+                default -> material.name().toLowerCase(Locale.ROOT).replace('_',' ');
+            };
+            return count + " × " + name + " · " + levels + " niveles";
+        }
+    }
+    final Map<String,Cost> recipes = new HashMap<>();
     final Map<String,Tier> tiers = new LinkedHashMap<>();
     final Map<String,Suit> sets = new LinkedHashMap<>();
     private final JavaPlugin plugin;
@@ -79,6 +95,7 @@ final class ArmorLibrary {
             checkId(id);
             if ("base".equals(id)) throw bad("base es un rango reservado");
             var spec = section(tierSection, id);
+            recipe(spec,"recipe","crystal/" + id);
             var values = section(spec, "attributes");
             List<List<Bonus>> stats = new ArrayList<>();
             for (int slot = 0; slot < 4; slot++) {
@@ -100,6 +117,8 @@ final class ArmorLibrary {
             checkId(id);
             var spec = section(setSection,id);
             if (!spec.getBoolean("enabled",true)) continue;
+            recipe(spec,"recipe","piece/" + id);
+            recipe(spec,"shard-recipe","shard/" + id);
             var pieces = new ArrayList<Material>();
             String base = spec.getString("material","DIAMOND");
             for (String part : PARTS) {
@@ -128,6 +147,15 @@ final class ArmorLibrary {
             sets.put(id, new Suit(id, color(spec.getString("name",id)), color(spec.getString("description","")),
                     List.copyOf(pieces), List.copyOf(bonuses), List.copyOf(powers)));
         }
+    }
+
+    private void recipe(ConfigurationSection spec,String field,String key) {
+        if (!spec.contains(field)) return;
+        var cfg = section(spec,field);
+        if (!cfg.getBoolean("enabled",true)) return;
+        Material material = Material.matchMaterial(cfg.getString("ingredient",""));
+        if (material == null || !material.isItem() || material.isAir()) throw bad(key + " · ingrediente");
+        recipes.put(key,new Cost(material,number(cfg.get("count"),1,256),number(cfg.get("levels"),0,1000)));
     }
 
     static boolean matches(Material type, int slot) {

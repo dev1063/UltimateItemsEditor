@@ -63,6 +63,24 @@ public class ProgressionCheck {
         check(player.getFireTicks() == 0,"extinguish");
         try { engine.parseAction("dash",Double.NaN,pc); throw new AssertionError(); }
         catch (ConfigException expected) { }
+        var items = engine.customItems();
+        var styleBase = new ItemStack(Material.LEATHER_HELMET);
+        var styleMeta = styleBase.getItemMeta();
+        var templateMarker = new org.bukkit.NamespacedKey(plugin,"template_marker");
+        var textType = org.bukkit.persistence.PersistentDataType.STRING;
+        styleMeta.getPersistentDataContainer().set(templateMarker,textType,"original");
+        styleMeta.setLore(List.of("original"));
+        styleBase.setItemMeta(styleMeta);
+        items.create("helmet",styleBase);
+        items.addSkill("helmet","clean","DEFEND","cleanse","poison");
+        items.style("helmet","unbreakable","true");
+        items.style("helmet","leather-color","#00FFFF");
+        items.style("helmet","lore-add","Luz");
+        engine.reloadPart("custom-items");
+        var styled = items.get("helmet");
+        var stored = styled.getTemplate().getItemMeta();
+        check(styled.getSkill("clean") != null && stored.isUnbreakable() && stored.getLore().size() == 2
+                && "original".equals(stored.getPersistentDataContainer().get(templateMarker,textType)),"style, template and skill");
         engine.shutdown();
         System.out.println("Acquisition blacklist, exclusive rewards, reload, strongest level and skill checks OK");
     }

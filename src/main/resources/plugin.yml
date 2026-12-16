@@ -21,6 +21,9 @@ permissions:
   ie.workshop:
     description: Abre el taller de encantamientos
     default: true
+  ie.armory.craft:
+    description: Fabrica piezas y mejoras con las recetas de armory.yml
+    default: true
   ie.armory:
     description: Consulta los conjuntos y sus mejoras
     default: true

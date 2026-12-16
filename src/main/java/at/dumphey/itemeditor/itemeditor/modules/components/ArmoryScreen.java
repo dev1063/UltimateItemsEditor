@@ -16,6 +16,8 @@ final class ArmoryScreen extends UiScreen {
     private final ArmorSets armor;
     private final String set;
     private final int page;
+    private Pending pending;
+    private record Pending(Cost cost, org.bukkit.inventory.ItemStack output) {}
 
     ArmoryScreen(Player player, ArmorSets armor, String set, int page) {
         super(player, 54, set == null ? "Armería · Conjuntos" : "Armería · Progreso");
@@ -32,7 +34,44 @@ final class ArmoryScreen extends UiScreen {
         open(new ArmoryScreen(player,armor,id,target));
     }
 
+    private boolean mayCraft() {
+        return UltimateItemsEditor.getInstance().armorSets() == armor && player.hasPermission("ie.armory")
+                && player.hasPermission("ie.armory.craft");
+    }
+
+    private void offer(int slot, String key, org.bukkit.inventory.ItemStack icon, org.bukkit.inventory.ItemStack output) {
+        Cost cost = armor.library.recipes.get(key);
+        if (cost == null || !mayCraft()) { setStaticItem(slot,icon); return; }
+        var shown = icon.clone();
+        var meta = shown.getItemMeta();
+        var lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<String>();
+        lore.add("");
+        lore.add("§6" + cost.label());
+        lore.add("§ePulsa para fabricar");
+        meta.setLore(lore);
+        shown.setItemMeta(meta);
+        setItem(slot,new ActionUiItem(this,player,shown,() -> {
+            if (mayCraft()) { pending = new Pending(cost,output); update(); }
+        }));
+    }
+
     @Override protected void onUpdate() {
+        if (pending != null) {
+            var order = pending;
+            setStaticItem(13,order.output());
+            setItem(30,new ActionUiItem(this,player,ItemBuilder.uiItem(Material.RED_STAINED_GLASS_PANE,"§cCancelar"),
+                    () -> { pending = null; update(); }));
+            setItem(32,new ActionUiItem(this,player,ItemBuilder.uiItem(Material.LIME_STAINED_GLASS_PANE,
+                    "§aFabricar una unidad","§6" + order.cost().label(),"§7Solo consume materiales sin personalizar."),() -> {
+                if (pending != order || !mayCraft()) return;
+                pending = null;
+                boolean made = armor.craft(player,order.cost(),order.output());
+                player.sendMessage(made ? "§aFabricación completada." : "§eComprueba materiales, niveles y espacio disponible.");
+                update();
+            }));
+            fillEmptyWithFiller();
+            return;
+        }
         var worn = armor.read(player);
         int pageCount;
         if (set == null) {
@@ -53,10 +92,10 @@ final class ArmoryScreen extends UiScreen {
             for (int i = 0; i < 4; i++) {
                 var piece = worn.get(i);
                 boolean equipped = piece != null && set.equals(piece.set());
-                setStaticItem(10+(3-i), ItemBuilder.uiItem(suit.pieces().get(i),
+                offer(10+(3-i),"piece/" + set, ItemBuilder.uiItem(suit.pieces().get(i),
                         (equipped ? "§a✓ " : "§7○ ") + LABELS.get(i),
                         equipped ? "§bRango · " + piece.tier() : "§7Sin equipar",
-                        equipped && piece.advanced() ? "§dAscendida" : "§8Sin ascender"));
+                        equipped && piece.advanced() ? "§dAscendida" : "§8Sin ascender"),armor.piece(set,i));
             }
             List<String> lore = new ArrayList<>();
             for (var bonus : suit.bonuses()) lore.add((bonus.eligible(count,ascended) ? "§a✓ " : "§7○ ")
@@ -67,11 +106,14 @@ final class ArmoryScreen extends UiScreen {
                 lore.add("§8  Duración " + power.effect().getDuration()/20 + " s · Espera " + power.seconds() + " s");
             }
             setStaticItem(15, ItemBuilder.uiItem(Material.NETHER_STAR, suit.name(), lore.toArray(String[]::new)));
-            setStaticItem(16,armor.upgradeItem("shard",set));
+            var shard = armor.upgradeItem("shard",set);
+            offer(16,"shard/" + set,shard,shard);
             var tiers = new ArrayList<>(armor.tiers());
             pageCount = PageBar.pages(tiers.size(),18);
-            for (int i = page*18; i < Math.min(tiers.size(),(page+1)*18); i++)
-                setStaticItem(27+i%18, armor.upgradeItem("crystal",tiers.get(i)));
+            for (int i = page*18; i < Math.min(tiers.size(),(page+1)*18); i++) {
+                var crystal = armor.upgradeItem("crystal",tiers.get(i));
+                offer(27+i%18,"crystal/" + tiers.get(i),crystal,crystal);
+            }
             setItem(45,new ActionUiItem(this,player,ItemBuilder.uiItem(Material.ARROW,"§eConjuntos"), () -> navigate(null,0)));
         }
         if (pageCount > 1) {

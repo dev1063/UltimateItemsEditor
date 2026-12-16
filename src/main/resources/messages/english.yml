@@ -252,7 +252,7 @@ modules-usage: "&e/ie modules [ID] [on|off] &7· /ie modules editors.lore off"
 modules-saved: "&aSaved in config.yml. Restart the server to apply changes."
 modules-error: "&cCheck config.yml."
 
-archive-help: "&e/ie backup [create|items|list|verify <ID>] &7Create a backup. Use &e/ie backup list &7to list files."
+archive-help: "&e/ie backup [create|items|list|verify <ID>|extract <ID>] &7Create a backup. Use &e/ie backup list &7to list files."
 restore-help: "&e/ie restore <ID> [full] &7Import a trusted backup without overwriting items."
 archive-start: "&7Processing item archive..."
 archive-busy: "&eAnother backup operation is running."

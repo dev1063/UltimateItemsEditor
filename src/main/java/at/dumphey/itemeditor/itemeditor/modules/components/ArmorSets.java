@@ -206,6 +206,32 @@ public final class ArmorSets implements Listener {
         player.sendMessage("§aPieza mejorada. Consulta el conjunto en /ie armor.");
     }
 
+    // Build the payment on copies first. A full inventory or missing ingredient leaves every slot intact.
+    boolean craft(Player player,Cost cost, ItemStack result) {
+        var inv = player.getInventory();
+        if (player.isDead() || result == null || cost == null || player.getLevel() < cost.levels()) return false;
+        int remaining = cost.count(), output = -1;
+        ItemStack[] storage = inv.getStorageContents();
+        BitSet changed = new BitSet();
+        for (int i=0; i<storage.length; i++) {
+            ItemStack stack = storage[i];
+            if (remaining > 0 && stack != null && stack.getType() == cost.material() && !stack.hasItemMeta()) {
+                int taken = Math.min(stack.getAmount(),remaining);
+                remaining -= taken;
+                storage[i] = stack.getAmount() == taken ? null : stack.clone();
+                if (storage[i] != null) storage[i].setAmount(stack.getAmount()-taken);
+                changed.set(i);
+            }
+            if (output < 0 && (storage[i] == null || storage[i].getType().isAir())) output = i;
+        }
+        if (remaining > 0 || output < 0) return false;
+        storage[output] = result.clone();
+        changed.set(output);
+        player.giveExpLevels(-cost.levels());
+        for (int slot = changed.nextSetBit(0); slot >= 0; slot = changed.nextSetBit(slot+1)) inv.setItem(slot,storage[slot]);
+        return true;
+    }
+
     State resolve(List<Piece> equipped) {
         var bonuses = new ArrayList<Bonus>();
         var powers = new ArrayList<Power>();

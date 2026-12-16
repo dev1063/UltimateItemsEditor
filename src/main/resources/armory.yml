@@ -1,14 +1,17 @@
 # UltimateItemsEditor 3.1 · /ie armor · /ie per-reload armor-sets
 # Cada pieza tiene un rango. El siguiente cristal debe partir de ese rango.
 # Los atributos del nuevo rango sustituyen a los del anterior.
+# Cada recipe se puede quitar o desactivar con enabled: false. El precio es por pieza.
 tiers:
   forjado:
+    recipe: {ingredient: AMETHYST_SHARD, count: 16, levels: 5}
     name: "&bForjado"
     from: base
     attributes:
       armor: 0.5
       armor_toughness: 0.5
   bastion:
+    recipe: {ingredient: DIAMOND, count: 4, levels: 10}
     name: "&6Bastión"
     from: forjado
     attributes:
@@ -16,6 +19,7 @@ tiers:
       armor_toughness: 1
       max_health: 1
   brisa:
+    recipe: {ingredient: BREEZE_ROD, count: 3, levels: 10}
     name: "&aBrisa"
     from: forjado
     attributes:
@@ -23,6 +27,7 @@ tiers:
       movement_speed: 0.004
       attack_speed: 0.1
   abisal:
+    recipe: {ingredient: HEART_OF_THE_SEA, count: 1, levels: 20}
     name: "&5Abisal"
     from: bastion
     attributes:
@@ -30,6 +35,7 @@ tiers:
       armor_toughness: 1
       max_health: 2
   vendaval:
+    recipe: {ingredient: BREEZE_ROD, count: 10, levels: 20}
     name: "&3Vendaval"
     from: brisa
     attributes:
@@ -41,6 +47,8 @@ tiers:
 # triggers de poder: hit, hurt, mine. cooldown y duration se indican en segundos.
 sets:
   guardian:
+    recipe: {ingredient: NETHERITE_INGOT, count: 2, levels: 16}
+    shard-recipe: {ingredient: ECHO_SHARD, count: 2, levels: 20}
     name: "&6Guardián de la muralla"
     description: "Resiste el impacto y recupera salud al recibir daño."
     material: NETHERITE
@@ -52,6 +60,8 @@ sets:
       - {trigger: hurt, effect: regeneration, duration: 4, level: 1, chance: 25, cooldown: 20}
       - {trigger: hurt, effect: resistance, duration: 3, level: 1, chance: 40, cooldown: 15, advanced: true}
   cantera:
+    recipe: {ingredient: DIAMOND, count: 10, levels: 12}
+    shard-recipe: {ingredient: ECHO_SHARD, count: 2, levels: 20}
     name: "&eCorazón de cantera"
     description: "Excava más rápido y ve en la oscuridad al minar."
     material: DIAMOND
@@ -63,6 +73,8 @@ sets:
       - {trigger: mine, effect: haste, duration: 8, level: 1, chance: 35, cooldown: 6}
       - {trigger: mine, effect: night_vision, duration: 30, level: 1, chance: 100, cooldown: 12, advanced: true}
   tempestad:
+    recipe: {ingredient: DIAMOND, count: 10, levels: 12}
+    shard-recipe: {ingredient: ECHO_SHARD, count: 2, levels: 20}
     name: "&bTempestad"
     description: "Gana velocidad y fuerza al golpear a un enemigo."
     material: DIAMOND
@@ -74,6 +86,8 @@ sets:
       - {trigger: hit, effect: speed, duration: 5, level: 1, chance: 30, cooldown: 8}
       - {trigger: hit, effect: strength, duration: 3, level: 1, chance: 20, cooldown: 15, advanced: true}
   arrecife:
+    recipe: {ingredient: PRISMARINE_CRYSTALS, count: 24, levels: 8}
+    shard-recipe: {ingredient: ECHO_SHARD, count: 2, levels: 20}
     name: "&3Centinela del arrecife"
     description: "Mejora tu movilidad y minería bajo el agua."
     material: IRON

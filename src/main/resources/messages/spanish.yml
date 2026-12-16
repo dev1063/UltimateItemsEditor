@@ -336,7 +336,7 @@ modules-usage: "&e/ie modules [ID] [on|off] &7· /ie modules editors.lore off"
 modules-saved: "&aGuardado en config.yml. Reinicia el servidor para aplicar los cambios."
 modules-error: "&cRevisa config.yml."
 
-archive-help: "&e/ie backup [create|items|list|verify <ID>] &7Crea una copia. Usa &e/ie backup list &7para ver los archivos."
+archive-help: "&e/ie backup [create|items|list|verify <ID>|extract <ID>] &7Crea una copia. Usa &e/ie backup list &7para ver los archivos."
 restore-help: "&e/ie restore <ID> [full] &7Importa una copia de confianza sin reemplazar objetos."
 archive-start: "&7Procesando la copia de objetos..."
 archive-busy: "&eYa hay una operación de copia en curso."

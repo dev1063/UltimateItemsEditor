@@ -352,6 +352,16 @@ public class ItemStorage {
 
     public record BackupInfo(int items, int assets, int version) {}
 
+    public CompletableFuture<Integer> extract(String id) {
+        return archiveTask(() -> {
+            var data = ItemArchive.snapshot(backups,id);
+            if (data.assets().isEmpty()) return 0;
+            Path folder = backups.resolve(id + "-files");
+            Files.createDirectories(folder);
+            return BackupAssets.install(folder,data.assets()).added();
+        });
+    }
+
     public CompletableFuture<BackupInfo> verify(String id) {
         return archiveTask(() -> {
             var data = ItemArchive.snapshot(backups,id);

@@ -304,7 +304,7 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
                     && id.startsWith(args[args.length - 1].toLowerCase(java.util.Locale.ROOT))).sorted().toList();
         }
         if (args.length == 2 && itemEditor.modules().savedItems() && args[0].equalsIgnoreCase("backup"))
-            return filterByString(java.util.Arrays.asList("create", "list", "items", "verify"), args[1]);
+            return filterByString(java.util.Arrays.asList("create", "list", "items", "verify", "extract"), args[1]);
         if (args.length == 3 && args[0].equalsIgnoreCase("restore") && itemEditor.modules().savedItems())
             return filterByString(List.of("full"),args[2]);
         if (args.length == 2 && args[0].equalsIgnoreCase("textures") && itemEditor.modules().active("textures"))
@@ -513,7 +513,8 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         ItemStorage storage = itemEditor.getItemStorage();
         boolean restore = args[0].equalsIgnoreCase("restore");
         boolean list = !restore && args.length == 2 && args[1].equalsIgnoreCase("list");
-        boolean verify = !restore && args.length == 3 && args[1].equalsIgnoreCase("verify");
+        boolean extract = !restore && args.length == 3 && args[1].equalsIgnoreCase("extract");
+        boolean verify = extract || !restore && args.length == 3 && args[1].equalsIgnoreCase("verify");
         boolean items = !restore && args.length == 2 && args[1].equalsIgnoreCase("items");
         boolean full = restore && args.length == 3 && args[2].equalsIgnoreCase("full");
         boolean create = !restore && (args.length == 1 || args.length == 2 && args[1].equalsIgnoreCase("create"));
@@ -540,6 +541,9 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         if (list) {
             task = storage.backupList().thenApplyAsync(ids -> lang().prefixed("archive-list",
                     "%count%", String.valueOf(ids.size()), "%ids%", String.join(", ", ids)), storage.mainThreadExecutor());
+        } else if (extract) {
+            task = storage.extract(id).thenApply(count -> "§aArchivos nuevos para revisión · " + count
+                    + " §7· backups/" + id + "-files/");
         } else if (verify) {
             task = storage.verify(id).thenApply(info -> "§aIntegridad verificada · .uie v" + info.version()
                     + " · " + info.items() + " objetos · " + info.assets() + " archivos");

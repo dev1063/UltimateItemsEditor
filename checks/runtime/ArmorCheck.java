@@ -53,6 +53,20 @@ public final class ArmorCheck {
             throw new AssertionError("Cyclic tier path");
         } catch (IllegalArgumentException expected) { check(expected.getMessage().contains("Ruta"),"Wrong error"); }
         var inventory = player.getInventory();
+        var price = armor.library.recipes.get("piece/guardian");
+        var reward = armor.piece("guardian",0);
+        player.setLevel(20);
+        inventory.clear();
+        var metal = new ItemStack(org.bukkit.Material.NETHERITE_INGOT,2);
+        var meta = metal.getItemMeta();
+        meta.setDisplayName("personalizado");
+        metal.setItemMeta(meta);
+        inventory.setItem(0,metal);
+        check(!armor.craft(player,price,reward) && player.getLevel() == 20,"Consumed named material");
+        inventory.setItem(1,new ItemStack(org.bukkit.Material.NETHERITE_INGOT,2));
+        check(armor.craft(player,price,reward) && player.getLevel() == 4 && inventory.getItem(0).equals(metal)
+                && inventory.getItem(1).equals(reward),"Craft transaction");
+        inventory.clear();
         var before = inventory.getArmorContents();
         var enabled = new ItemStack[4];
         for (int i=0;i<4;i++) enabled[i] = armor.improve(armor.piece("guardian",i),"shard/guardian");

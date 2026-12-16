@@ -6,7 +6,18 @@ import java.lang.reflect.Method;
 import java.util.Base64;
 
 /** Paper's native data-versioned representation when supported. Keep Spigot and legacy records readable. */
-final class NativeStack {
+public final class NativeStack {
+    private NativeStack() {}
+
+    public static String encodeDefinition(ItemStack item) throws IOException {
+        return encode(new SerializedItem("definition",item));
+    }
+
+    public static ItemStack decodeDefinition(String data) throws IOException {
+        if (data.length() > ItemFiles.MAX_PAYLOAD) throw new IOException("Oversized item definition");
+        return decode(data).getItemStack();
+    }
+
     private static final Method ENCODE = method("serializeAsBytes");
     private static final Method DECODE = method("deserializeBytes",byte[].class);
 
