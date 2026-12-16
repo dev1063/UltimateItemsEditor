@@ -9,6 +9,11 @@ public final class Rule {
 
     private final String id;
     private final boolean catalog;
+    private final String cooldownKey;
+    private int levelCount;
+
+    boolean acceptsLevel(int level) { return level > 0 && level <= levelCount; }
+    String cooldownKey() { return cooldownKey; }
     private final String source;
     private final TriggerType trigger;
     private final String itemId;
@@ -33,6 +38,7 @@ public final class Rule {
          boolean ignoreCancelled, int period, String displayName, String description) {
         this.id = id;
         this.catalog = "custom-enchantments.yml".equals(source) && id.startsWith("catalog.");
+        this.cooldownKey = catalog ? "catalog." + enchantId : id;
         this.source = source;
         this.trigger = trigger;
         this.itemId = itemId;
@@ -49,15 +55,18 @@ public final class Rule {
         this.description = description;
     }
 
-    Rule withLevelActions(RuleAction[] levels) {
+    Rule withLevelActions(RuleAction[] levels, double[] chance) {
         final boolean combat = trigger == TriggerType.ATTACK || trigger == TriggerType.DEFEND || trigger == TriggerType.INJURY;
         final Condition eligible = ctx -> ctx.level > 0 && ctx.level < levels.length
                 && (!combat || ctx.engine() == null || ctx.engine().enchantCatalog() == null
                 || !ctx.engine().enchantCatalog().isSecondaryDamage())
-                && (conditions == null || conditions.test(ctx));
-        return new Rule(id, source, trigger, itemId, enchantId, materials, slotMask, eligible,
+                && (conditions == null || conditions.test(ctx))
+                && (chance[ctx.level] >= 100 || java.util.concurrent.ThreadLocalRandom.current().nextDouble(100) < chance[ctx.level]);
+        Rule compiled = new Rule(id, source, trigger, itemId, enchantId, materials, slotMask, eligible,
                 new RuleAction[]{ctx -> levels[ctx.level].execute(ctx)}, cooldownMs, cooldownMessage,
                 ignoreCancelled, period, displayName, description);
+        compiled.levelCount = levels.length - 1;
+        return compiled;
     }
 
     boolean isCatalog() {

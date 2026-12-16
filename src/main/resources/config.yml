@@ -42,7 +42,7 @@ custom-enchant-display:
   glint: true
   roman: true
   # 0 = unlimited. Existing levels can still be changed or removed.
-  max-per-item: 0
+  max-per-item: 4
 
 # Language of the plugin messages AND of the texts written into item lore (enchantment names,
 # attribute names, %lang:key% used inside templates). Any file in plugins/UltimateItemsEditor/messages/ works:
@@ -104,12 +104,26 @@ custom-enchant-acquisition:
     success-percent: 70
     destruction-percent: 30
     # enchantment consumes the book only; item consumes the book and destroys the target.
-    destruction-mode: enchantment
+    destruction-mode: item
   anvil:
     # One token and the level cost are spent per attempt.
     enabled: true
     # Book application: this base cost + (book level - 1) + prior work penalty.
     base-level-cost: 3
+
+# Taller de encantamientos. Precios en niveles de experiencia, 0 retira la oferta.
+workshop:
+  extra-slots: 4
+  forge-per-level: 3
+  recycling-xp: 7
+  safety-points: 10
+  categories:
+    common: {price: 3, success: [70, 95], destruction: [5, 25]}
+    uncommon: {price: 6, success: [60, 90], destruction: [10, 35]}
+    rare: {price: 10, success: [50, 85], destruction: [15, 45]}
+    epic: {price: 16, success: [40, 80], destruction: [25, 55]}
+    legendary: {price: 24, success: [30, 75], destruction: [30, 60]}
+  supplies: {powder: 4, safety: 4, protector: 10, extract: 12, reroll: 5, slot: 15, mystery: 3}
 
 # Performance limits shared by the custom enchantment catalog.
 enchantment-performance:

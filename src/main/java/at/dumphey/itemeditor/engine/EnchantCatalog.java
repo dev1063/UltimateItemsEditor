@@ -25,7 +25,10 @@ public final class EnchantCatalog {
     private final TriggerEngine engine;
     private static final String[] ROMAN = {"", "I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI"};
     private final Map<String, java.util.Set<String>> conflicts = new LinkedHashMap<>();
-    private int limit;
+    private int limit, maxExtra;
+    int maxExtra() { return limit == 0 ? 0 : maxExtra; }
+    int capacity(int extra) { return limit == 0 ? 0 : limit + Math.min(maxExtra, Math.max(0, extra)); }
+    public void openWorkshop(org.bukkit.entity.Player player) { acquisition.open(player); }
     private boolean display, glint, roman, rarityColors;
     private ConfigurationSection bundledDescriptions;
     private final CatalogMining mining;
@@ -80,7 +83,8 @@ public final class EnchantCatalog {
         conflicts.clear();
         org.bukkit.configuration.Configuration config = engine.plugin().getConfig();
         String key = "custom-enchant-display.";
-        limit = config.getInt(key + "max-per-item", 0);
+        limit = Math.max(0, Math.min(64, config.getInt(key + "max-per-item", 4)));
+        maxExtra = Math.max(0, Math.min(32, config.getInt("workshop.extra-slots", 4)));
         display = config.getBoolean(key + "enabled", true);
         glint = config.getBoolean(key + "glint", true);
         roman = config.getBoolean(key + "roman", true);
@@ -115,7 +119,7 @@ public final class EnchantCatalog {
 
     private void upgrade(File file, YamlConfiguration yaml) {
         final ConfigurationSection userEntries = yaml.getConfigurationSection("enchantments");
-        if (yaml.getInt("catalog-version") >= 6 || userEntries == null) {
+        if (yaml.getInt("catalog-version") >= 7 || userEntries == null) {
             return;
         }
         final YamlConfiguration bundled = new YamlConfiguration();
@@ -126,7 +130,7 @@ public final class EnchantCatalog {
             try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 bundled.load(reader);
             }
-            java.nio.file.Path backup = java.nio.file.Files.createTempFile(file.toPath().getParent(), "catalog-pre-v6-", ".bak");
+            java.nio.file.Path backup = java.nio.file.Files.createTempFile(file.toPath().getParent(), "catalog-pre-v7-", ".bak");
             java.nio.file.Files.copy(file.toPath(), backup, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             mergeDefaults(yaml, bundled);
             final Map<String, Object> raw = Cfg.map(Cfg.plain(yaml));
@@ -138,7 +142,7 @@ public final class EnchantCatalog {
 
     static void mergeDefaults(YamlConfiguration yaml, YamlConfiguration bundled) {
         final ConfigurationSection userEntries = yaml.getConfigurationSection("enchantments");
-        if (userEntries == null || yaml.getInt("catalog-version") >= 6) return;
+        if (userEntries == null || yaml.getInt("catalog-version") >= 7) return;
         final ConfigurationSection defaults = bundled.getConfigurationSection("enchantments");
         final boolean missingEntries = yaml.getInt("catalog-version") < 3;
         for (String id : defaults.getKeys(false)) {
@@ -169,7 +173,21 @@ public final class EnchantCatalog {
                 List.of(Map.of("chance", 45)))) autoCook.set("conditions", null);
         updateDefaultDescription(userEntries, defaults, "autocook", "Puede fundir los drops compatibles con recetas de horno.");
         updateDefaultDescription(userEntries, defaults, "tunneler", "Excava planos de 3×3 a 6×6 con pico o pala.");
-        yaml.set("catalog-version", 6);
+        // Migrate only unmodified chance values and matching level counts.
+        for (String id : userEntries.getKeys(false)) {
+            var entry = userEntries.getConfigurationSection(id);
+            var rates = defaults.getIntegerList(id + ".activation");
+            if (entry == null || entry.contains("activation") || rates.isEmpty()
+                    || !entry.isConfigurationSection("levels")
+                    || rates.size() != entry.getConfigurationSection("levels").getKeys(false).size()) continue;
+            var old = new ArrayList<>(entry.getMapList("conditions"));
+            if (old.size() == entry.getList("conditions", List.of()).size()
+                    && old.remove(Map.of("chance", rates.get(0)))) {
+                entry.set("conditions", old.isEmpty() ? null : old);
+                entry.set("activation", rates);
+            }
+        }
+        yaml.set("catalog-version", 7);
     }
 
     private static void updateDefaultDescription(ConfigurationSection current, ConfigurationSection bundled,
@@ -261,6 +279,18 @@ public final class EnchantCatalog {
                 }
 
                 final RuleAction[] actions = new RuleAction[levels.size() + 1];
+                final double[] chance = new double[actions.length];
+                java.util.Arrays.fill(chance, 100);
+                Object rates = map.remove("activation");
+                if (rates != null) {
+                    if (!(rates instanceof List<?> list) || list.size() != levels.size())
+                        throw pc.error("activation requires one percentage per level");
+                    for (int n = 1; n < chance.length; n++) {
+                        chance[n] = Cfg.number(list.get(n-1), pc.child("activation"));
+                        if (!Double.isFinite(chance[n]) || chance[n] < 0 || chance[n] > 100)
+                            throw pc.error("activation must be between 0 and 100");
+                    }
+                }
                 final EnchantRarity[] rarityByLevel = new EnchantRarity[actions.length];
                 if (levelRarities != null) {
                     for (String level : levelRarities.keySet()) {
@@ -288,11 +318,11 @@ public final class EnchantCatalog {
                 if (alternate != null) {
                     map.put("trigger", alternate);
                     alternateRule = RuleLoader.compile(engine, "catalog." + id + ".alternate", RESOURCE, map)
-                            .withLevelActions(actions);
+                            .withLevelActions(actions, chance);
                 }
-                entries.put(id, new Entry(id, name, description, token, rarity, rarityByLevel, base));
+                entries.put(id, new Entry(id, name, description, token, rarity, rarityByLevel, base, chance));
                 conflicts.put(id, blocked);
-                rules.add(base.withLevelActions(actions));
+                rules.add(base.withLevelActions(actions, chance));
                 if (alternateRule != null) {
                     rules.add(alternateRule);
                 }
@@ -319,8 +349,11 @@ public final class EnchantCatalog {
         private final EnchantRarity rarity;
         private final EnchantRarity[] rarityByLevel;
         private final Rule rule;
+        private final double[] chance;
+        public double activation(int level) { return chance[level]; }
 
-        Entry(String id, String name, String description, Map<String, Object> token, EnchantRarity rarity, EnchantRarity[] rarityByLevel, Rule rule) {
+        Entry(String id, String name, String description, Map<String, Object> token, EnchantRarity rarity, EnchantRarity[] rarityByLevel, Rule rule, double[] chance) {
+            this.chance = chance;
             this.id = id;
             this.name = name;
             this.description = description;
@@ -390,7 +423,7 @@ public final class EnchantCatalog {
         if (tags == null) return true;
         Map<String, Integer> existing = tags.getEnchants();
         if (limit > 0 && !existing.containsKey(id)
-                && existing.keySet().stream().filter(entries::containsKey).count() >= limit) return false;
+                && existing.keySet().stream().filter(entries::containsKey).count() >= capacity(tags.extraSlots())) return false;
         for (String other : existing.keySet()) {
             if (conflicts.getOrDefault(id, Collections.emptySet()).contains(other)
                     || conflicts.getOrDefault(other, Collections.emptySet()).contains(id)) return false;
@@ -421,7 +454,12 @@ public final class EnchantCatalog {
         List<String> lines = new ArrayList<>();
         ItemTagData tags = engine.tags().read(meta);
         if (display && tags != null) {
-            for (Map.Entry<String, Integer> tag : new java.util.TreeMap<>(tags.getEnchants()).entrySet()) {
+            var ordered = new ArrayList<>(tags.getEnchants().entrySet());
+            ordered.removeIf(tag -> get(tag.getKey()) == null || tag.getValue() <= 0
+                    || tag.getValue() > get(tag.getKey()).maxLevel());
+            ordered.sort(java.util.Comparator.<Map.Entry<String,Integer>>comparingInt(tag ->
+                    get(tag.getKey()).rarity(tag.getValue()).ordinal()).reversed().thenComparing(Map.Entry::getKey));
+            for (Map.Entry<String, Integer> tag : ordered) {
                 Entry entry = get(tag.getKey());
                 int level = tag.getValue();
                 if (entry == null || level < 1 || level > entry.maxLevel()) continue;

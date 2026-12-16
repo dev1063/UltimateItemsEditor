@@ -72,6 +72,7 @@ public final class CatalogRuntimeCheck {
             }
             Files.writeString(file, original);
             var player = server.addPlayer();
+            WorkshopCheck.run(engine, player);
             var pick = new ItemStack(Material.DIAMOND_PICKAXE);
             require(catalog.apply(pick, "auto_collect", 1), "collect");
             require(catalog.apply(pick, "autocook", 1), "smelt");

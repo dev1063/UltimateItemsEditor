@@ -7,14 +7,22 @@ import java.util.Map;
 public final class ItemTagData {
 
     private final String itemId;
+    private final int extraSlots;
     private final Map<String, Integer> enchants;
 
     public ItemTagData(String itemId, Map<String, Integer> enchants) {
+        this(itemId, enchants, 0);
+    }
+
+    ItemTagData(String itemId, Map<String, Integer> enchants, int extraSlots) {
+        this.extraSlots = extraSlots;
         this.itemId = itemId;
         this.enchants = Collections.unmodifiableMap(enchants);
     }
 
     /** Custom item id, or null. */
+    public int extraSlots() { return extraSlots; }
+
     public String getItemId() {
         return itemId;
     }

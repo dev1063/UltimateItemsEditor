@@ -4,7 +4,8 @@
 # Set enabled: false on an entry to disable it.
 # Each entry uses the same triggers, conditions and actions as rules.
 # Use consecutive levels starting at 1 (up to 16). Materials are required.
-catalog-version: 6
+# activation = porcentaje por nivel tras cumplirse las condiciones.
+catalog-version: 7
 enchantments:
   blood_pact:
     name: "Pacto de sangre"
@@ -107,7 +108,7 @@ enchantments:
     slots: chest
     materials: &chestplates [LEATHER_CHESTPLATE, CHAINMAIL_CHESTPLATE, IRON_CHESTPLATE, GOLDEN_CHESTPLATE, DIAMOND_CHESTPLATE, NETHERITE_CHESTPLATE]
     cooldown: 20s
-    conditions: [{chance: 25}]
+    activation: [25]
     levels:
       '1': [{catalog-summon: undead}]
 
@@ -163,7 +164,7 @@ enchantments:
     slots: chest
     materials: *chestplates
     cooldown: 25s
-    conditions: [{chance: 20}]
+    activation: [20]
     levels:
       '1': [{catalog-summon: golem}]
 
@@ -306,7 +307,7 @@ enchantments:
       - melee: true
       - catalog-test: living-target
       - compare: "damage > 0"
-      - chance: 25
+    activation: [25, 28, 31]
     levels:
       '1': [{potion: {effect: poison, duration: 2s, amplifier: 0, target: target}}]
       '2': [{potion: {effect: poison, duration: 3s, amplifier: 0, target: target}}]
@@ -325,7 +326,7 @@ enchantments:
       - melee: true
       - catalog-test: living-target
       - compare: "damage > 0"
-      - chance: 22
+    activation: [22, 25, 28]
     levels:
       '1': [{catalog-combat: freeze}]
       '2': [{catalog-combat: freeze}]
@@ -344,7 +345,7 @@ enchantments:
       - melee: true
       - catalog-test: living-target
       - compare: "damage > 0"
-      - chance: 20
+    activation: [20, 23, 26]
     levels:
       '1': [{potion: {effect: blindness, duration: 2s, amplifier: 0, target: target}}]
       '2': [{potion: {effect: blindness, duration: 3s, amplifier: 0, target: target}}]
@@ -358,8 +359,7 @@ enchantments:
     slots: hands
     materials: [BOW, CROSSBOW]
     cooldown: 2s
-    conditions:
-      - chance: 25
+    activation: [25]
     levels:
       '1': [{catalog-combat: blind-arrow}]
 
@@ -376,7 +376,7 @@ enchantments:
       - melee: true
       - catalog-test: living-target
       - compare: "damage > 0"
-      - chance: 20
+    activation: [20, 23, 26]
     levels:
       '1': [{catalog-combat: thunder}]
       '2': [{catalog-combat: thunder}]
@@ -395,7 +395,7 @@ enchantments:
       - catalog-test: living-target
       - compare: "damage > 0"
       - target-player: true
-      - chance: 12
+    activation: [12]
     levels:
       '1': [{catalog-combat: disorder}]
 
@@ -412,7 +412,7 @@ enchantments:
       - catalog-test: living-target
       - compare: "damage > 0"
       - target-player: true
-      - chance: 8
+    activation: [8]
     levels:
       '1': [{catalog-combat: disarm}]
 
@@ -439,7 +439,7 @@ enchantments:
       - melee: true
       - catalog-test: living-target
       - compare: "damage > 0"
-      - chance: 18
+    activation: [18, 21, 24]
     levels:
       '1': [{potion: {effect: wither, duration: 2s, amplifier: 0, target: target}}]
       '2': [{potion: {effect: wither, duration: 3s, amplifier: 0, target: target}}]
@@ -453,8 +453,7 @@ enchantments:
     slots: hands
     materials: [BOW, CROSSBOW]
     cooldown: 2s
-    conditions:
-      - chance: 22
+    activation: [22]
     levels:
       '1': [{catalog-combat: wither-arrow}]
 
@@ -468,7 +467,7 @@ enchantments:
     materials: *swords
     conditions:
       - target-player: true
-      - chance: 40
+    activation: [40, 43, 46]
     levels:
       '1': [{catalog-combat: reforge}]
       '2': [{catalog-combat: reforge}]
@@ -482,8 +481,7 @@ enchantments:
     trigger: ITEM_WEAR
     slots: hands
     materials: &durable_gear [LEATHER_HELMET, LEATHER_CHESTPLATE, LEATHER_LEGGINGS, LEATHER_BOOTS, CHAINMAIL_HELMET, CHAINMAIL_CHESTPLATE, CHAINMAIL_LEGGINGS, CHAINMAIL_BOOTS, IRON_HELMET, IRON_CHESTPLATE, IRON_LEGGINGS, IRON_BOOTS, GOLDEN_HELMET, GOLDEN_CHESTPLATE, GOLDEN_LEGGINGS, GOLDEN_BOOTS, DIAMOND_HELMET, DIAMOND_CHESTPLATE, DIAMOND_LEGGINGS, DIAMOND_BOOTS, NETHERITE_HELMET, NETHERITE_CHESTPLATE, NETHERITE_LEGGINGS, NETHERITE_BOOTS, TURTLE_HELMET, WOODEN_SWORD, WOODEN_AXE, WOODEN_PICKAXE, WOODEN_SHOVEL, WOODEN_HOE, STONE_SWORD, STONE_AXE, STONE_PICKAXE, STONE_SHOVEL, STONE_HOE, IRON_SWORD, IRON_AXE, IRON_PICKAXE, IRON_SHOVEL, IRON_HOE, GOLDEN_SWORD, GOLDEN_AXE, GOLDEN_PICKAXE, GOLDEN_SHOVEL, GOLDEN_HOE, DIAMOND_SWORD, DIAMOND_AXE, DIAMOND_PICKAXE, DIAMOND_SHOVEL, DIAMOND_HOE, NETHERITE_SWORD, NETHERITE_AXE, NETHERITE_PICKAXE, NETHERITE_SHOVEL, NETHERITE_HOE, ELYTRA, BOW, CROSSBOW, TRIDENT, FISHING_ROD, SHIELD, SHEARS, FLINT_AND_STEEL, BRUSH, MACE]
-    conditions:
-      - chance: 20
+    activation: [20, 23, 26]
     levels:
       '1': [{catalog-combat: lasting}]
       '2': [{catalog-combat: lasting}]
@@ -496,8 +494,7 @@ enchantments:
     trigger: DEATH
     slots: any
     materials: *durable_gear
-    conditions:
-      - chance: 40
+    activation: [40]
     levels:
       '1': [{catalog-combat: binding}]
 
@@ -508,8 +505,7 @@ enchantments:
     trigger: KILL
     slots: hand
     materials: *swords
-    conditions:
-      - chance: 15
+    activation: [15]
     levels:
       '1': [{catalog-combat: behead}]
 
@@ -527,7 +523,7 @@ enchantments:
       - catalog-test: living-target
       - compare: "damage > 0"
       - target-player: true
-      - chance: 25
+    activation: [25, 28, 31]
     levels:
       '1': [{potion: {effect: strength, duration: 2s, amplifier: 0, target: self}}]
       '2': [{potion: {effect: strength, duration: 3s, amplifier: 0, target: self}}]
@@ -544,7 +540,7 @@ enchantments:
     cooldown: 5s
     conditions:
       - catalog-test: fall
-      - chance: 32
+    activation: [32, 35, 38]
     levels:
       '1': [{potion: {effect: speed, duration: 3s, amplifier: 0, target: self}}]
       '2': [{potion: {effect: speed, duration: 4s, amplifier: 0, target: self}}]
@@ -612,7 +608,7 @@ enchantments:
     cooldown: 5s
     conditions:
       - catalog-test: projectile
-      - chance: 20
+    activation: [20]
     levels:
       '1': [{catalog-combat: dodge-arrow}]
 
@@ -646,7 +642,7 @@ enchantments:
       - melee: true
       - catalog-test: living-target
       - compare: "damage > 0"
-      - chance: 20
+    activation: [20, 23, 26]
     levels:
       '1': [{catalog-combat: bleed}]
       '2': [{catalog-combat: bleed}]
@@ -675,8 +671,7 @@ enchantments:
     slots: armor
     materials: *arena_armor
     cooldown: 3s
-    conditions:
-      - chance: 25
+    activation: [25, 28, 31]
     levels:
       '1': [{set-damage: {multiply: 0.91}}]
       '2': [{set-damage: {multiply: 0.82}}]
@@ -715,7 +710,7 @@ enchantments:
       - catalog-test: living-target
       - compare: "damage > 0"
       - target-player: true
-      - chance: 18
+    activation: [18, 21, 24]
     levels:
       '1': [{potion: {effect: nausea, duration: 2s, amplifier: 0, target: target}}]
       '2': [{potion: {effect: nausea, duration: 3s, amplifier: 0, target: target}}]
@@ -733,7 +728,7 @@ enchantments:
     conditions:
       - catalog-test: living-target
       - compare: "damage > 0"
-      - chance: 18
+    activation: [18, 21, 24]
     levels:
       '1': [{catalog-combat: launch}]
       '2': [{catalog-combat: launch}]
@@ -766,8 +761,7 @@ enchantments:
     materials: *arena_armor
     cooldown: 10s
     interval: 2s
-    conditions:
-      - chance: 25
+    activation: [25]
     levels:
       '1': [{catalog-combat: cleanse}]
 
@@ -781,7 +775,7 @@ enchantments:
     cooldown: 25s
     conditions:
       - catalog-test: near-death
-      - chance: 25
+    activation: [25]
     levels:
       '1': [{catalog-combat: creeper}]
 
@@ -796,7 +790,7 @@ enchantments:
     interval: 1s
     conditions:
       - catalog-test: burning
-      - chance: 30
+    activation: [30]
     levels:
       '1': [{catalog-combat: extinguish}]
 
@@ -811,7 +805,7 @@ enchantments:
     cooldown: 2s
     conditions:
       - catalog-test: rocket
-      - chance: 35
+    activation: [35, 38, 41]
     levels:
       '1': [{catalog-combat: rocket}]
       '2': [{catalog-combat: rocket}]
@@ -829,7 +823,7 @@ enchantments:
     conditions:
       - catalog-test: living-target
       - compare: "damage > 0"
-      - chance: 22
+    activation: [22, 25, 28]
     levels:
       '1': [{ignite: 2s}]
       '2': [{ignite: 3s}]
@@ -865,7 +859,7 @@ enchantments:
     conditions:
       - catalog-test: living-target
       - compare: "damage > 0"
-      - chance: 15
+    activation: [15, 18, 21]
     levels:
       '1': [{catalog-combat: reflect}]
       '2': [{catalog-combat: reflect}]
@@ -882,7 +876,7 @@ enchantments:
     cooldown: 90s
     conditions:
       - catalog-test: lethal
-      - chance: 20
+    activation: [20, 23, 26]
     levels:
       '1': [{catalog-combat: revive}]
       '2': [{catalog-combat: revive}]
@@ -917,7 +911,7 @@ enchantments:
       - catalog-test: living-target
       - compare: "damage > 0"
       - catalog-test: critical
-      - chance: 20
+    activation: [20]
     levels:
       '1': [{catalog-combat: execute}]
 
@@ -1211,7 +1205,8 @@ enchantments:
     slots: legs
     materials: ["LEATHER_LEGGINGS", "CHAINMAIL_LEGGINGS", "IRON_LEGGINGS", "GOLDEN_LEGGINGS", "DIAMOND_LEGGINGS", "NETHERITE_LEGGINGS"]
     cooldown: 10s
-    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"chance": 20}]
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}]
+    activation: [20, 23, 26]
     levels:
       '1': [{"potion": {"effect": "weakness", "duration": "2s", "amplifier": 0, "target": "target"}}]
       '2': [{"potion": {"effect": "weakness", "duration": "3s", "amplifier": 0, "target": "target"}}]
@@ -1242,7 +1237,8 @@ enchantments:
     slots: hand
     materials: ["WOODEN_SWORD", "STONE_SWORD", "IRON_SWORD", "GOLDEN_SWORD", "DIAMOND_SWORD", "NETHERITE_SWORD"]
     cooldown: 10s
-    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"target-player": true}, {"chance": 15}]
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"target-player": true}]
+    activation: [15, 18, 21]
     levels:
       '1': [{"potion": {"effect": "hunger", "duration": "4s", "amplifier": 0, "target": "target"}}]
       '2': [{"potion": {"effect": "hunger", "duration": "6s", "amplifier": 0, "target": "target"}}]
@@ -1257,7 +1253,8 @@ enchantments:
     slots: hand
     materials: ["WOODEN_AXE", "STONE_AXE", "IRON_AXE", "GOLDEN_AXE", "DIAMOND_AXE", "NETHERITE_AXE"]
     cooldown: 12s
-    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"chance": 12}]
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}]
+    activation: [12, 15, 18]
     levels:
       '1': [{"potion": {"effect": "wither", "duration": "3s", "amplifier": 0, "target": "target"}}]
       '2': [{"potion": {"effect": "wither", "duration": "4s", "amplifier": 0, "target": "target"}}]
@@ -1287,7 +1284,8 @@ enchantments:
     slots: hand
     materials: ["MACE"]
     cooldown: 8s
-    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}, {"chance": 20}]
+    conditions: [{"melee": true}, {"catalog-test": "living-target"}, {"compare": "damage > 0"}]
+    activation: [20, 23, 26]
     levels:
       '1': [{"potion": {"effect": "mining_fatigue", "duration": "2s", "amplifier": 0, "target": "target"}}]
       '2': [{"potion": {"effect": "mining_fatigue", "duration": "3s", "amplifier": 0, "target": "target"}}]
@@ -1475,7 +1473,8 @@ enchantments:
     slots: hand
     materials: ["WOODEN_HOE", "STONE_HOE", "IRON_HOE", "GOLDEN_HOE", "DIAMOND_HOE", "NETHERITE_HOE"]
     cooldown: 8s
-    conditions: [{"catalog-test": "ripe"}, {"compare": "food < 20"}, {"chance": 15}]
+    conditions: [{"catalog-test": "ripe"}, {"compare": "food < 20"}]
+    activation: [15, 18, 21]
     levels:
       '1': [{"feed": 1}]
       '2': [{"feed": 2}]

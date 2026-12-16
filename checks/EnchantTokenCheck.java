@@ -6,11 +6,11 @@ import java.util.Map;
 public class EnchantTokenCheck {
     public static void main(String[] args) throws Exception {
         int[] counts = new int[3];
-        for (int roll = 0; roll < 100; roll++) {
-            counts[VanillaEnchantAcquisition.outcome(roll, 65, 15).ordinal()]++;
+        for (int roll = 0; roll < 100; roll++) for (int risk = 0; risk < 100; risk++) {
+            counts[VanillaEnchantAcquisition.outcome(roll, risk, 65, 15).ordinal()]++;
         }
-        if (counts[0] != 65 || counts[1] != 15 || counts[2] != 20) throw new AssertionError();
-        if (VanillaEnchantAcquisition.outcome(99, 100, 0) != VanillaEnchantAcquisition.Outcome.SUCCESS)
+        if (counts[0] != 6500 || counts[1] != 525 || counts[2] != 2975) throw new AssertionError();
+        if (VanillaEnchantAcquisition.outcome(99, 0, 100, 100) != VanillaEnchantAcquisition.Outcome.SUCCESS)
             throw new AssertionError();
         ParseContext token = new ParseContext(null, "token");
         VanillaEnchantAcquisition.validateToken(Map.of("methods", List.of("anvil", "hands"),

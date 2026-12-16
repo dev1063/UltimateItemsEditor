@@ -49,6 +49,10 @@ final class VanillaEnchantAcquisition implements Listener {
     private static final String CONFIG = "custom-enchant-acquisition.";
     private final TriggerEngine engine;
     private final EnchantCatalog catalog;
+    private Workshop workshop;
+    void open(Player player) {
+        if (workshop != null) workshop.open(player);
+    }
     private final NamespacedKey bookTag, successTag, destructionTag, supplyTag, usesTag, protectionLineTag;
     private static final java.util.Set<String> METHODS = java.util.Set.of("right", "left", "hands", "anvil");
     private boolean handsEnabled, leftClick, rightClick;
@@ -122,12 +126,8 @@ final class VanillaEnchantAcquisition implements Listener {
         protectorUses = clamp(config.getInt(CONFIG + "protector.uses", 1), 1, 64);
         anvilEnabled = config.getBoolean(CONFIG + "anvil.enabled", true);
         successChance = clamp(config.getInt(CONFIG + "inventory.success-percent", 70), 0, 100);
-        final int requestedDestruction = clamp(config.getInt(CONFIG + "inventory.destruction-percent", 30), 0, 100);
-        destructionChance = requestedDestruction;
-        if (successChance + destructionChance > 100) {
-            engine.plugin().getLogger().warning(CONFIG + "inventory: destruction-percent reduced to "
-                    + (100 - successChance) + " so success and destruction do not exceed 100%");
-        }
+        destructionChance = clamp(config.getInt(CONFIG + "inventory.destruction-percent", 30), 0, 100);
+        workshop = new Workshop(engine, catalog, this);
         final String mode = config.getString(CONFIG + "inventory.destruction-mode", "enchantment");
         destroyItem = "item".equalsIgnoreCase(mode.trim());
         if (!destroyItem && !"enchantment".equalsIgnoreCase(mode.trim())) {
@@ -161,6 +161,8 @@ final class VanillaEnchantAcquisition implements Listener {
     }
 
     void stop() {
+        if (workshop != null) workshop.close();
+        workshop = null;
         HandlerList.unregisterAll(this);
         syncingAnvils.values().forEach(BukkitTask::cancel);
         syncingAnvils.clear();
@@ -317,11 +319,16 @@ final class VanillaEnchantAcquisition implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onUseInHands(PlayerInteractEvent event) {
-        if (!handsEnabled || event.getHand() != EquipmentSlot.HAND || !event.getPlayer().isSneaking()
-                || event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
-                || event.useItemInHand() == org.bukkit.event.Event.Result.DENY) return;
+        if (event.getHand() != EquipmentSlot.HAND || event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
+                || event.useItemInHand() == org.bukkit.event.Event.Result.DENY || !event.hasItem()) return;
         Player player = event.getPlayer();
         ItemStack token = player.getInventory().getItemInMainHand();
+        String kind = supply(token);
+        if (kind != null && workshop.reveal(player, kind, token)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!handsEnabled || !player.isSneaking()) return;
         ItemStack target = player.getInventory().getItemInOffHand();
         Book book = readBook(token);
         if (!method(book, "hands") || target.getType().isAir()) return;
@@ -339,7 +346,8 @@ final class VanillaEnchantAcquisition implements Listener {
             player.sendMessage(lang.prefixed("catalog-book-incompatible"));
             return false;
         }
-        Outcome result = outcome(ThreadLocalRandom.current().nextInt(100), book.success, book.destruction);
+        var random = ThreadLocalRandom.current();
+        Outcome result = outcome(random.nextInt(100), random.nextInt(100), book.success, book.destruction);
         if (result == Outcome.SUCCESS) {
             ItemStack enchanted = base.clone();
             if (!catalog.apply(enchanted, book.id, book.level)) return false;
@@ -362,7 +370,10 @@ final class VanillaEnchantAcquisition implements Listener {
         return true;
     }
 
-    private LanguageManager language() { return ItemEditor.INSTANCE.getStyleService().getLang(); }
+    private LanguageManager language() {
+        return engine.plugin() instanceof at.dumphey.itemeditor.UltimateItemsEditor
+                ? ItemEditor.INSTANCE.getStyleService().getLang() : new LanguageManager(engine.plugin(), null);
+    }
 
     private String supply(ItemStack item) {
         if (item == null || !item.hasItemMeta()) return null;
@@ -370,7 +381,8 @@ final class VanillaEnchantAcquisition implements Listener {
     }
 
     ItemStack createSupply(String id) {
-        if (!id.equals("powder") && !id.equals("protector")) return null;
+        if (!id.equals("powder") && !id.equals("protector"))
+            return workshop == null ? null : workshop.supply(id, supplyTag);
         ItemStack stack = new ItemStack(id.equals("powder") ? powderMaterial : protectorMaterial);
         ItemMeta meta = stack.getItemMeta();
         meta.setDisplayName(language().msg("enchant-" + id));
@@ -393,7 +405,7 @@ final class VanillaEnchantAcquisition implements Listener {
                 && book.level >= 1 && book.level <= catalog.get(book.id).maxLevel()) {
             int success = Math.min(100, book.success + powderPoints);
             ItemStack improved = clicked.clone();
-            writeBook(improved, catalog.get(book.id), book.level, success, Math.min(100 - success, book.destruction));
+            writeBook(improved, catalog.get(book.id), book.level, success, book.destruction);
             replace.accept(improved);
             player.sendMessage(lang.prefixed("enchant-powder-applied", "%value%", String.valueOf(success)));
             return true;
@@ -407,6 +419,7 @@ final class VanillaEnchantAcquisition implements Listener {
             player.sendMessage(lang.prefixed("enchant-protected"));
             return true;
         }
+        if (supply(clicked) == null && workshop.modify(player, clicked, book, supply, replace)) return true;
         player.sendMessage(lang.prefixed("enchant-supply-invalid"));
         return false;
     }
@@ -445,9 +458,9 @@ final class VanillaEnchantAcquisition implements Listener {
 
     enum Outcome { SUCCESS, DESTROYED, FAILED }
 
-    static Outcome outcome(int roll, int successChance, int destructionChance) {
-        if (roll < successChance) return Outcome.SUCCESS;
-        return roll < successChance + destructionChance ? Outcome.DESTROYED : Outcome.FAILED;
+    static Outcome outcome(int successRoll, int riskRoll, int successChance, int destructionChance) {
+        if (successRoll < successChance) return Outcome.SUCCESS;
+        return riskRoll < destructionChance ? Outcome.DESTROYED : Outcome.FAILED;
     }
 
     static Book draw(List<EnchantCatalog.Entry> options, ItemTagData tags, int levelCap, int[] weights,
@@ -524,8 +537,7 @@ final class VanillaEnchantAcquisition implements Listener {
     ItemStack createBook(EnchantCatalog.Entry entry, int level) {
         ItemStack stack = new ItemStack(material(entry.token.get("material"), tokenMaterial));
         int success = percent(entry, "success-percent", successChance);
-        writeBook(stack, entry, level, success, Math.min(100 - success,
-                percent(entry, "destruction-percent", destructionChance)));
+        writeBook(stack, entry, level, success, percent(entry, "destruction-percent", destructionChance));
         return stack;
     }
 
@@ -534,7 +546,7 @@ final class VanillaEnchantAcquisition implements Listener {
         return value == null ? fallback : (int) Double.parseDouble(value.toString());
     }
 
-    private void writeBook(ItemStack stack, EnchantCatalog.Entry entry, int level, int success, int destruction) {
+    void writeBook(ItemStack stack, EnchantCatalog.Entry entry, int level, int success, int destruction) {
         ItemMeta meta = stack.getItemMeta();
         boolean roman = engine.plugin().getConfig().getBoolean("custom-enchant-display.roman", true);
         meta.setDisplayName("§r" + entry.color(level) + entry.label(level, roman));
@@ -547,8 +559,13 @@ final class VanillaEnchantAcquisition implements Listener {
         lore.add("");
         lore.add("§a" + ChatColor.stripColor(lang.msg("enchant-success-rate", "%value%", String.valueOf(success))));
         lore.add("§c" + ChatColor.stripColor(lang.msg("enchant-failure-rate", "%value%", String.valueOf(100 - success))));
-        lore.add("§c" + ChatColor.stripColor(lang.msg(destroyItem ? "enchant-item-risk" : "enchant-token-risk",
-                "%value%", String.valueOf(destruction))));
+        if (destroyItem) {
+            lore.add("§cDestrucción si falla · " + destruction + "%");
+            lore.add("§7Riesgo total del objeto · " + java.math.BigDecimal.valueOf(
+                    (long) (100 - success) * destruction, 2).stripTrailingZeros().toPlainString() + "%");
+        } else lore.add("§7El equipo se conserva si falla.");
+        lore.add("§8El libro se consume en cada intento.");
+        if (entry.activation(level) < 100) lore.add("§bActivación en juego · " + entry.activation(level) + "%");
         lore.add("");
         Book book = new Book(entry.id(), level);
         if (method(book, "right")) lore.add(lang.msg("catalog-book-inventory-hint"));
@@ -577,7 +594,7 @@ final class VanillaEnchantAcquisition implements Listener {
         }
     }
 
-    private Book readBook(ItemStack item) {
+    Book readBook(ItemStack item) {
         if (item == null || !item.hasItemMeta()) return null;
         ItemMeta meta = item.getItemMeta();
         var data = meta.getPersistentDataContainer();
@@ -596,7 +613,7 @@ final class VanillaEnchantAcquisition implements Listener {
             int success = clamp(data.getOrDefault(successTag, PersistentDataType.INTEGER,
                     percent(entry, "success-percent", successChance)), 0, 100);
             int destruction = clamp(data.getOrDefault(destructionTag, PersistentDataType.INTEGER,
-                    percent(entry, "destruction-percent", destructionChance)), 0, 100 - success);
+                    percent(entry, "destruction-percent", destructionChance)), 0, 100);
             return new Book(id, level, success, destruction);
         } catch (NumberFormatException ex) {
             return Book.INVALID;

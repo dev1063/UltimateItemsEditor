@@ -530,7 +530,20 @@ public final class TriggerEngine {
             ctx.item = item;
             ctx.slot = Slots.SLOTS[i];
             ctx.setTag(tag);
+            ctx.equipment[i] = item;
+            ctx.equipmentTags[i] = tag;
             runTagged(bucket, tag, ctx, bit);
+        }
+        for (var winner : ctx.strongest.entrySet()) {
+            int index = winner.getValue();
+            Rule rule = winner.getKey();
+            ItemTagData tag = ctx.equipmentTags[index];
+            ctx.slot = Slots.SLOTS[index];
+            ctx.item = ctx.equipment[index];
+            ctx.setTag(tag);
+            ctx.itemId = tag.getItemId();
+            ctx.level = tag.level(rule.getEnchantId());
+            run(rule, ctx);
         }
     }
 
@@ -557,9 +570,13 @@ public final class TriggerEngine {
                 ctx.level = e.getValue();
                 for (int i = 0; i < list.size(); i++) {
                     final Rule rule = list.get(i);
-                    if ((rule.getSlotMask() & slotBit) != 0 && materialAllowed(rule, ctx)) {
-                        run(rule, ctx);
-                    }
+                    if ((rule.getSlotMask() & slotBit) == 0 || !materialAllowed(rule, ctx)) continue;
+                    if (rule.isCatalog() && !ctx.type.isSubjectBased() && ctx.type != TriggerType.DEATH) {
+                        if (!rule.acceptsLevel(ctx.level)) continue;
+                        Integer old = ctx.strongest.get(rule);
+                        if (old == null || ctx.equipmentTags[old].level(e.getKey()) < ctx.level)
+                            ctx.strongest.put(rule, Integer.numberOfTrailingZeros(slotBit));
+                    } else run(rule, ctx);
                 }
             }
             ctx.level = 0;
@@ -580,8 +597,9 @@ public final class TriggerEngine {
         if (rule.isIgnoreCancelled() && ctx.isCancelled()) {
             return; // another plugin (protection, anti-cheat...) already said no
         }
+        String cooldownKey = rule.cooldownKey();
         if (rule.isCatalog() && rule.getCooldownMs() > 0 && rule.cooldownMessage() == null
-                && !cooldowns.isReady(ctx.player.getUniqueId(), rule.getId())) {
+                && !cooldowns.isReady(ctx.player.getUniqueId(), cooldownKey)) {
             return;
         }
         ctx.rule = rule;
@@ -592,10 +610,10 @@ public final class TriggerEngine {
                 return;
             }
             if (rule.getCooldownMs() > 0
-                    && !cooldowns.tryUse(ctx.player.getUniqueId(), rule.getId(), rule.getCooldownMs())) {
+                    && !cooldowns.tryUse(ctx.player.getUniqueId(), cooldownKey, rule.getCooldownMs())) {
                 // checked after the conditions, so a rule that did not apply never burns its cooldown
                 if (rule.cooldownMessage() != null) {
-                    ctx.cooldownLeftMs = cooldowns.remaining(ctx.player.getUniqueId(), rule.getId());
+                    ctx.cooldownLeftMs = cooldowns.remaining(ctx.player.getUniqueId(), cooldownKey);
                     ctx.player.sendMessage(rule.cooldownMessage().render(ctx));
                 }
                 return;

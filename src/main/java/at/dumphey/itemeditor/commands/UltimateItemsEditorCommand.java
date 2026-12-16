@@ -46,6 +46,14 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         final boolean isPlayer = sender instanceof Player;
+        if (args.length == 1 && args[0].equalsIgnoreCase("enchant")) {
+            if (!(sender instanceof Player player)) sender.sendMessage(lang().prefixed("player-only"));
+            else if (!sender.hasPermission("ie.workshop")) sender.sendMessage(lang().prefixed("uie-denied"));
+            else if (!itemEditor.modules().customEnchantments())
+                sender.sendMessage(lang().prefixed("module-disabled-live", "%module%", "custom-enchantments"));
+            else itemEditor.getTriggerEngine().enchantCatalog().openWorkshop(player);
+            return true;
+        }
         if (args.length == 2 && args[0].equalsIgnoreCase("enchant") && args[1].equalsIgnoreCase("help")) {
             if (!(sender instanceof Player player)) sender.sendMessage(lang().prefixed("player-only"));
             else if (!itemEditor.modules().customEnchantments())
@@ -289,7 +297,8 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         if (args.length == 2 && args[0].equalsIgnoreCase("textures") && itemEditor.modules().active("textures"))
             return filterByString(java.util.List.of("reload", "status", "pack", "off"), args[1]);
         if (args.length >= 2 && args[0].equalsIgnoreCase("enchant") && itemEditor.modules().customEnchantments()) {
-            if (args.length == 2) return filterByString(java.util.List.of("help", "book", "powder", "protector"), args[1]);
+            if (args.length == 2) return filterByString(java.util.List.of("help", "book", "powder", "protector", "safety", "extract", "slot", "mystery", "reroll",
+                    "sealed_common", "sealed_uncommon", "sealed_rare", "sealed_epic", "sealed_legendary"), args[1]);
             if (args.length == 3 && args[1].equalsIgnoreCase("book"))
                 return filterByString(itemEditor.getTriggerEngine().enchantCatalog().entries().stream()
                         .map(at.dumphey.itemeditor.engine.EnchantCatalog.Entry::id).collect(Collectors.toList()), args[2]);

@@ -67,6 +67,12 @@ public final class EnchantHelpScreen extends UiScreen {
             var entry = entries.get(i);
             List<String> lore = new ArrayList<>();
             lore.add("§7Nivel máximo §f" + entry.maxLevel());
+            if (entry.activation(1) != 100 || entry.activation(entry.maxLevel()) != 100) {
+                var chances = new java.util.ArrayList<String>();
+                for (int n = 1; n <= entry.maxLevel(); n++) chances.add(
+                        java.math.BigDecimal.valueOf(entry.activation(n)).stripTrailingZeros().toPlainString() + "%");
+                wrap(lore, "Activación por nivel · " + String.join(" / ", chances));
+            }
             if (entry.cooldownMillis() > 0) lore.add("§7Espera entre usos §f"
                     + java.math.BigDecimal.valueOf(entry.cooldownMillis(), 3).stripTrailingZeros().toPlainString() + " s");
             if (held != null && hand.getType() == held) {

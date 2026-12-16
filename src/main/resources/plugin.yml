@@ -16,3 +16,11 @@ commands:
   uiepack:
     description: Optional UltimateItemsEditor resource pack
     usage: /uiepack [off]
+
+permissions:
+  ie.workshop:
+    description: Abre el taller de encantamientos
+    default: true
+  ie.armory:
+    description: Consulta los conjuntos y sus mejoras
+    default: true
