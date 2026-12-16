@@ -35,7 +35,32 @@ public final class FlatModelsCheck {
             Files.delete(textures.resolve("malla.png"));
             build = TexturePack.build(models);
             if (build.models().size() != 1 || build.rejected().size() != 1) throw new AssertionError(build.rejected());
-            System.out.println("Blockbench, OBJ, matching textures and invalid import fallback OK");
+            Files.delete(models.resolve("malla.obj"));
+            String icon = """
+                    {"parent":"item/generated","textures":{"layer0":"example:item/icon"}}
+                    """;
+            for (int i = 1; i < 128; i++) {
+                String id = "icon_" + i;
+                Files.writeString(models.resolve(id+".json"), icon);
+                Files.writeString(models.resolve(id+".settings.json"), "{\"materials\":[\"EMERALD\"]}");
+                Files.copy(textures.resolve("martillo.png"), textures.resolve(id+".png"));
+            }
+            Files.writeString(models.resolve("notes.txt"), "not a model");
+            build = TexturePack.build(models);
+            if (build.models().size() != 128 || !build.rejected().isEmpty()) throw new AssertionError(build.rejected());
+            Files.writeString(models.resolve("extra.obj"), "");
+            try {
+                TexturePack.build(models);
+                throw new AssertionError("129 models accepted");
+            } catch (java.io.IOException expected) {
+                if (!expected.getMessage().contains("128")) throw expected;
+            }
+            Files.delete(models.resolve("extra.obj"));
+            Files.writeString(models.resolve("icon_1.json"), "[".repeat(5000) + "]".repeat(5000));
+            Files.writeString(models.resolve("icon_2.json"), icon.replace("layer0", "layer3"));
+            build = TexturePack.build(models);
+            if (build.models().size() != 126 || build.rejected().size() != 2) throw new AssertionError(build.rejected());
+            System.out.println("Blockbench, OBJ, 128 models with settings, malformed JSON and isolation OK");
         } finally {
             try (var files = Files.walk(root)) {
                 for (Path path : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);

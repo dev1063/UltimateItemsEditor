@@ -30,14 +30,24 @@ final class TexturePack {
         return Collections.unmodifiableSet(result);
     }
 
+    /** The watcher and compiler must agree on exactly which entries are models. */
+    static List<Path> sources(Path directory) throws IOException {
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Carpeta models inválida");
+        try (var stream = Files.list(directory)) {
+            List<Path> paths = stream.filter(path -> {
+                String name = path.getFileName().toString();
+                return Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)
+                        || name.endsWith(".bbmodel") || name.endsWith(".obj")
+                        || (name.endsWith(".json") && !name.endsWith(".settings.json"));
+            }).limit(129).sorted().toList();
+            if (paths.size() > 128) throw new IOException("Máximo de 128 modelos, sin contar sus ajustes");
+            return paths;
+        }
+    }
+
     static Build build(Path sources) throws IOException {
         Files.createDirectories(sources);
-        if (!Files.isDirectory(sources, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Invalid models directory");
-        List<Path> folders;
-        try (var stream = Files.list(sources)) {
-            folders = stream.sorted().limit(129).toList();
-        }
-        if (folders.size() > 128) throw new IOException("Maximum of 128 model folders");
+        List<Path> folders = sources(sources);
         List<Model> models = new ArrayList<>();
         List<String> rejected = new ArrayList<>();
         Map<String, byte[]> files = new TreeMap<>();
@@ -47,7 +57,7 @@ final class TexturePack {
         for (Path folder : folders) {
             String filename = folder.getFileName().toString();
             boolean legacy = Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS);
-            if (!legacy && !filename.endsWith(".obj") && !filename.endsWith(".bbmodel")) continue;
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Compilación cancelada");
             String id = legacy ? filename : filename.substring(0, filename.lastIndexOf('.'));
             try {
                 if (!id.matches("[a-z0-9_-]{1,48}")) throw new IOException("Invalid model ID");
@@ -107,8 +117,9 @@ final class TexturePack {
     }
 
     private static Model read(Path folder, String id, Map<String, byte[]> files) throws IOException {
+        byte[] png = file(folder, "texture.png");
         return assemble(id, object(file(folder, "model.json")), object(file(folder, "model-settings.json")),
-                file(folder, "texture.png"), folder.resolve("texture.png.mcmeta"), files);
+                png, dimensions(png), folder.resolve("texture.png.mcmeta"), files);
     }
 
     private static Model readFlat(Path source, Path textures, String id, Map<String, byte[]> files) throws IOException {
@@ -118,8 +129,9 @@ final class TexturePack {
         Path animation = textures.resolve(id + ".png.mcmeta");
         int atlasHeight = Files.exists(animation, LinkOption.NOFOLLOW_LINKS) ? dimensions[0] : dimensions[1];
         byte[] data = file(source.getParent(), source.getFileName().toString());
-        JsonObject model = source.getFileName().toString().endsWith(".bbmodel")
-                ? ModelImporter.blockbench(object(data), dimensions[0], atlasHeight)
+        String name = source.getFileName().toString();
+        JsonObject model = name.endsWith(".json") ? object(data)
+                : name.endsWith(".bbmodel") ? ModelImporter.blockbench(object(data), dimensions[0], atlasHeight)
                 : ModelImporter.obj(data, dimensions[0], atlasHeight);
         Path settingsFile = source.resolveSibling(id + ".settings.json");
         JsonObject settings;
@@ -131,11 +143,13 @@ final class TexturePack {
             MATERIALS.stream().filter(material -> !material.startsWith("copper_")).forEach(defaults::add);
             settings.add("materials", defaults);
         }
-        return assemble(id, model, settings, png, animation, files);
+        return assemble(id, model, settings, png, dimensions, animation, files);
     }
 
     private static Model assemble(String id, JsonObject model, JsonObject settings, byte[] png,
-                                  Path animation, Map<String, byte[]> files) throws IOException {
+                                  int[] dimensions, Path animation, Map<String, byte[]> files) throws IOException {
+        if (!settings.has("materials") || !settings.get("materials").isJsonArray())
+            throw new IOException("Falta la lista materials en los ajustes");
         Set<String> materials = new TreeSet<>();
         for (JsonElement value : settings.getAsJsonArray("materials")) {
             String material = value.getAsString().toLowerCase(Locale.ROOT);
@@ -165,7 +179,10 @@ final class TexturePack {
             throw new IOException("Unsupported parent model");
         JsonArray elements = model.getAsJsonArray("elements");
         if (elements == null && !model.has("parent")) throw new IOException("Missing geometry or parent");
+        if (elements == null && !textures.has("layer0")) throw new IOException("Falta la textura layer0 del icono");
         if (elements != null) {
+            // Generated item parents derive geometry from the PNG. Keep explicit cubes independent.
+            model.remove("parent");
             if (elements.isEmpty() || elements.size() > 256) throw new IOException("Expected 1 to 256 elements");
             for (JsonElement element : elements) {
                 JsonObject cube = element.getAsJsonObject();
@@ -179,6 +196,10 @@ final class TexturePack {
                     JsonObject data = face.getValue().getAsJsonObject();
                     String key = data.get("texture").getAsString();
                     if (!key.startsWith("#") || !textures.has(key.substring(1))) throw new IOException("Unresolved face texture");
+                    if (data.has("rotation")) {
+                        integer(data.get("rotation"), 0, 270);
+                        if (data.get("rotation").getAsInt() % 90 != 0) throw new IOException("Rotación UV inválida");
+                    }
                     if (data.has("uv")) vector(data.getAsJsonArray("uv"), 4, 0, 16);
                 }
                 if (cube.has("rotation")) {
@@ -199,7 +220,6 @@ final class TexturePack {
             }
         }
         if (model.has("overrides")) throw new IOException("Legacy overrides are not supported");
-        int[] dimensions = dimensions(png);
         String prefix = "assets/" + NAMESPACE + "/";
         if (Files.exists(animation, LinkOption.NOFOLLOW_LINKS)) {
             JsonObject info = object(file(animation.getParent(), animation.getFileName().toString()));
@@ -214,6 +234,8 @@ final class TexturePack {
     private static void vector(JsonArray values, int length, double min, double max) throws IOException {
         if (values == null || values.size() != length) throw new IOException("Invalid coordinate array");
         for (JsonElement value : values) {
+            if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber())
+                throw new IOException("Coordenada no numérica");
             double n = value.getAsDouble();
             if (!Double.isFinite(n) || n < min || n > max) throw new IOException("Coordinate outside supported range");
         }
@@ -273,8 +295,20 @@ final class TexturePack {
         }
     }
 
-    private static JsonObject object(byte[] data) {
-        return JsonParser.parseString(new String(data, StandardCharsets.UTF_8)).getAsJsonObject();
+    private static JsonObject object(byte[] data) throws IOException {
+        String json = new String(data, StandardCharsets.UTF_8);
+        // Keep recursive Gson operations (deepCopy and serialization) bounded even on malformed projects.
+        int depth = 0;
+        boolean quoted = false;
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (quoted && c == '\\') { i++; continue; }
+            if (c == '"') quoted = !quoted;
+            if (quoted) continue;
+            if ((c == '{' || c == '[') && ++depth > 64) throw new IOException("JSON con demasiados niveles");
+            if (c == '}' || c == ']') depth--;
+        }
+        return JsonParser.parseString(json).getAsJsonObject();
     }
 
     private static JsonObject reference(String model) {

@@ -15,6 +15,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.net.*;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -39,6 +40,9 @@ public final class TextureModule implements Listener {
     private volatile boolean closed;
     private volatile List<String> problems = List.of();
     private List<String> stamp;
+    private volatile long buildMillis;
+    private volatile String lastFailure;
+    private boolean distributionFailed;
     private boolean offerOnJoin;
     private URI publicUrl;
     private HttpServer server;
@@ -64,6 +68,7 @@ public final class TextureModule implements Listener {
                 publicUrl = url;
             }
         } catch (IOException | RuntimeException error) {
+            distributionFailed = true;
             if (server != null) server.stop(0);
             if (downloads != null) downloads.shutdownNow();
             plugin.getLogger().warning("Distribución de texturas deshabilitada: " + error.getMessage());
@@ -145,19 +150,17 @@ public final class TextureModule implements Listener {
         if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) || !Files.isDirectory(models, LinkOption.NOFOLLOW_LINKS))
             throw new IOException("Directorio de modelos inválido");
         List<String> result = new ArrayList<>();
-        try (var stream = Files.list(models)) {
-            for (Path dir : stream.sorted().limit(129).toList()) {
-                String filename = dir.getFileName().toString();
-                if (Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
-                    for (String name : List.of("model-settings.json", "model.json", "texture.png", "texture.png.mcmeta"))
-                        stampFile(dir.resolve(name), result);
-                } else if (filename.endsWith(".bbmodel") || filename.endsWith(".obj")) {
-                    String id = filename.substring(0, filename.lastIndexOf('.'));
-                    stampFile(dir, result);
-                    stampFile(models.resolve(id + ".settings.json"), result);
-                    stampFile(images.resolve(id + ".png"), result);
-                    stampFile(images.resolve(id + ".png.mcmeta"), result);
-                }
+        for (Path dir : TexturePack.sources(models)) {
+            String filename = dir.getFileName().toString();
+            if (Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
+                for (String name : List.of("model-settings.json", "model.json", "texture.png", "texture.png.mcmeta"))
+                    stampFile(dir.resolve(name), result);
+            } else {
+                String id = filename.substring(0, filename.lastIndexOf('.'));
+                stampFile(dir, result);
+                stampFile(models.resolve(id + ".settings.json"), result);
+                stampFile(images.resolve(id + ".png"), result);
+                stampFile(images.resolve(id + ".png.mcmeta"), result);
             }
         }
         return result;
@@ -178,23 +181,28 @@ public final class TextureModule implements Listener {
             rebuild(false);
         } catch (IOException | RuntimeException error) {
             String message = "No se pudo reconstruir el paquete: " + error.getMessage();
-            if (!problems.equals(List.of(message))) plugin.getLogger().warning(message);
-            problems = List.of(message);
+            if (!message.equals(lastFailure)) plugin.getLogger().warning(message);
+            lastFailure = message;
         }
     }
 
     private String rebuild(boolean force) throws IOException {
         if (closed) throw new IOException("Texturas desactivadas");
+        long started = System.nanoTime();
         List<String> scanned = fingerprint();
-        if (!force && scanned.equals(stamp)) return "";
+        if (!force && scanned.equals(stamp) && lastFailure == null) return "";
         TexturePack.Build next = TexturePack.build(models);
         if (!scanned.equals(fingerprint())) throw new IOException("Los archivos siguen cambiando. Se reintentará automáticamente.");
+        publish(next);
+        lastFailure = null;
+        buildMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
         List<String> oldProblems = problems;
         problems = next.rejected();
         if (!oldProblems.equals(problems)) problems.forEach(plugin.getLogger()::warning);
-        publish(next);
         stamp = scanned;
-        return next.models().size() + " modelos válidos · " + problems.size() + " rechazados";
+        return next.models().size() + " modelos válidos · " + problems.size() + " rechazados · " + buildMillis + " ms"
+                + (problems.isEmpty() ? "" : " · " + problems.get(0) + " · /ie textures status")
+                + (distributionFailed ? " · Falló la distribución HTTP" : "");
     }
 
     public void reload(java.util.function.BiConsumer<Boolean, String> done) {
@@ -205,22 +213,33 @@ public final class TextureModule implements Listener {
         worker.execute(() -> {
             try {
                 String result = rebuild(true);
-                runMain(() -> done.accept(true, result));
+                boolean ok = problems.isEmpty() && !distributionFailed;
+                runMain(() -> done.accept(ok, result));
             } catch (IOException | RuntimeException ex) {
-                runMain(() -> done.accept(false, ex.getMessage()));
+                lastFailure = "Error al compilar el paquete: " + ex.getMessage();
+                runMain(() -> done.accept(false, "Error al compilar el paquete: " + ex.getMessage()));
             } finally { rebuildQueued.set(false); }
         });
     }
 
     private void publish(TexturePack.Build next) throws IOException {
         TexturePack.Build current = active;
-        if (closed || current != null && current.digest().equals(next.digest())) return;
+        if (closed) throw new InterruptedIOException("Texturas desactivadas");
         Path target = root.resolve(filename(next));
+        boolean unchanged = current != null && current.digest().equals(next.digest());
+        if (unchanged && Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)
+                && Files.size(target) == next.zip().length && Arrays.equals(Files.readAllBytes(target), next.zip())) return;
         Path tmp = Files.createTempFile(root, "pack-", ".tmp");
         try {
             Files.write(tmp, next.zip());
-            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            if (closed) throw new InterruptedIOException("Texturas desactivadas");
+            try {
+                Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
         } finally { Files.deleteIfExists(tmp); }
+        if (unchanged) return;
         TexturePack.Build expired = previous;
         previous = current;
         active = next;
@@ -249,9 +268,15 @@ public final class TextureModule implements Listener {
         UUID id = UUID.nameUUIDFromBytes(build.hash());
         if (id.equals(offered.get(player.getUniqueId()))) return;
         remove(player);
-        offered.put(player.getUniqueId(), id);
-        player.addResourcePack(id, publicUrl.resolve(filename(build)).toString(), build.hash().clone(),
-                "Modelos y texturas opcionales de UltimateItemsEditor", false);
+        try {
+            offered.put(player.getUniqueId(), id);
+            player.addResourcePack(id, publicUrl.resolve(filename(build)).toString(), build.hash().clone(),
+                    "Modelos y texturas opcionales de UltimateItemsEditor", false);
+        } catch (RuntimeException error) {
+            offered.remove(player.getUniqueId());
+            player.sendMessage("§cNo se pudo enviar el paquete. Reintenta con /uiepack.");
+            plugin.getLogger().warning("Error al ofrecer el paquete a " + player.getName() + ": " + error.getMessage());
+        }
     }
 
     private void remove(Player player) {
@@ -334,6 +359,15 @@ public final class TextureModule implements Listener {
         return item.setItemMeta(meta);
     }
 
+    public String summary() {
+        TexturePack.Build build = active;
+        return (build == null ? "Sin paquete" : build.models().size() + " modelos · "
+                + build.zip().length / 1024 + " KiB · " + buildMillis + " ms")
+                + " · " + loaded.size() + " clientes · " + problems.size() + " rechazados"
+                + (lastFailure != null ? " §cError de compilación" : "")
+                + (distributionFailed ? " §cError de distribución" : publicUrl == null ? " §eSin URL pública" : "");
+    }
+
     public void command(CommandSender sender, String[] args, boolean admin) {
         String sub = args.length == 2 ? args[1].toLowerCase(Locale.ROOT) : "";
         if ((sub.equals("pack") || sub.equals("off")) && sender instanceof Player player) {
@@ -357,8 +391,9 @@ public final class TextureModule implements Listener {
             case "reload" -> reload((ok, message) -> sender.sendMessage((ok ? "§a" : "§c") + message));
             case "status" -> {
                 TexturePack.Build build = active;
-                sender.sendMessage(build == null ? "Todavía no hay paquete."
-                        : build.models().size() + " modelos · " + filename(build) + " · " + loaded.size() + " clientes");
+                sender.sendMessage(summary());
+                if (build != null) sender.sendMessage(filename(build));
+                if (lastFailure != null) sender.sendMessage("§c" + lastFailure);
                 if (publicUrl == null) sender.sendMessage("Distribución desactivada. Revisa textures.pack-url-base.");
                 problems.stream().limit(10).forEach(sender::sendMessage);
             }

@@ -73,13 +73,13 @@ public final class CatalogRuntimeCheck {
                 server.getPluginManager().callEvent(broken);
                 var entity = player.getWorld().dropItem(block.getLocation(), new ItemStack(Material.RAW_IRON, 2));
                 var drops = new org.bukkit.event.block.BlockDropItemEvent(block, block.getState(), player,
-                        new java.util.ArrayList<>(List.of(entity)));
+                        new java.util.ArrayList<>(List.of(withOwner(entity, i == 30 ? java.util.UUID.randomUUID() : null))));
                 server.getPluginManager().callEvent(drops);
                 if (i == 31) drops.setCancelled(true);
             }
             server.getScheduler().performTicks(2);
-            require(player.getInventory().contains(Material.IRON_INGOT, 62)
-                    && !player.getInventory().contains(Material.IRON_INGOT, 63), "Batch/cancellation: " + catalog.workload());
+            require(player.getInventory().contains(Material.IRON_INGOT, 60)
+                    && !player.getInventory().contains(Material.IRON_INGOT, 61), "Batch/cancellation: " + catalog.workload());
             require(engine.getRuleErrors() == 0, "Runtime errors");
             engine.shutdown();
             require(!engine.isPeriodicRunning() && engine.getListenerCount() == 0, "Shutdown");
@@ -87,6 +87,13 @@ public final class CatalogRuntimeCheck {
         } finally {
             MockBukkit.unmock();
         }
+    }
+
+    // ItemMock does not implement getOwner. Delegate all other calls to the spawned item.
+    private static org.bukkit.entity.Item withOwner(org.bukkit.entity.Item entity, java.util.UUID owner) {
+        var type = org.bukkit.entity.Item.class;
+        return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
+                (proxy, method, args) -> method.getName().equals("getOwner") ? owner : method.invoke(entity, args)));
     }
 
     private static void require(boolean valid, String detail) {

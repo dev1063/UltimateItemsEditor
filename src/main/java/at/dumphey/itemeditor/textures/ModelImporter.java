@@ -55,17 +55,16 @@ final class ModelImporter {
                 if (uv == null || uv.size() != 4) throw new IOException("Cara sin cuatro coordenadas UV");
                 JsonObject face = face(uv.get(0).getAsDouble()*16/width, uv.get(1).getAsDouble()*16/height,
                         uv.get(2).getAsDouble()*16/width, uv.get(3).getAsDouble()*16/height);
-                if (original.has("rotation")) {
-                    int angle = original.get("rotation").getAsInt();
-                    if (!Set.of(0, 90, 180, 270).contains(angle)) throw new IOException("Rotación UV inválida");
-                    face.addProperty("rotation", angle);
-                }
+                if (original.has("rotation")) face.add("rotation", original.get("rotation"));
                 faces.add(direction, face);
             }
             if (!faces.isEmpty()) output.add(cube);
         }
         JsonObject model = model(output);
-        if (project.has("display")) model.add("display", project.get("display").deepCopy());
+        if (project.has("display")) {
+            project.getAsJsonObject("display").entrySet().forEach(entry ->
+                    model.getAsJsonObject("display").add(entry.getKey(), entry.getValue().deepCopy()));
+        }
         return model;
     }
 
@@ -204,7 +203,14 @@ final class ModelImporter {
 
     private static JsonObject model(JsonArray elements) {
         JsonObject model = new JsonObject();
-        model.addProperty("parent", "minecraft:item/handheld");
+        model.add("display", JsonParser.parseString("""
+                {"gui":{"rotation":[25,35,0],"scale":[0.85,0.85,0.85]},
+                 "ground":{"translation":[0,3,0],"scale":[0.5,0.5,0.5]},
+                 "thirdperson_righthand":{"rotation":[0,-90,45],"translation":[0,2,1],"scale":[0.8,0.8,0.8]},
+                 "thirdperson_lefthand":{"rotation":[0,90,-45],"translation":[0,2,1],"scale":[0.8,0.8,0.8]},
+                 "firstperson_righthand":{"rotation":[0,-90,25],"translation":[1,2,1],"scale":[0.7,0.7,0.7]},
+                 "firstperson_lefthand":{"rotation":[0,90,-25],"translation":[1,2,1],"scale":[0.7,0.7,0.7]}}
+                """));
         JsonObject textures = new JsonObject();
         textures.addProperty("layer0", "source");
         model.add("textures", textures);
