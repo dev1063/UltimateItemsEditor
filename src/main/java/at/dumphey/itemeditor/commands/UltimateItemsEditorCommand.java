@@ -304,7 +304,9 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
                     && id.startsWith(args[args.length - 1].toLowerCase(java.util.Locale.ROOT))).sorted().toList();
         }
         if (args.length == 2 && itemEditor.modules().savedItems() && args[0].equalsIgnoreCase("backup"))
-            return filterByString(java.util.Arrays.asList("create", "list"), args[1]);
+            return filterByString(java.util.Arrays.asList("create", "list", "items", "verify"), args[1]);
+        if (args.length == 3 && args[0].equalsIgnoreCase("restore") && itemEditor.modules().savedItems())
+            return filterByString(List.of("full"),args[2]);
         if (args.length == 2 && args[0].equalsIgnoreCase("textures") && itemEditor.modules().active("textures"))
             return filterByString(java.util.List.of("reload", "status", "pack", "off"), args[1]);
         if (args.length >= 2 && args[0].equalsIgnoreCase("armor")) {
@@ -511,18 +513,21 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         ItemStorage storage = itemEditor.getItemStorage();
         boolean restore = args[0].equalsIgnoreCase("restore");
         boolean list = !restore && args.length == 2 && args[1].equalsIgnoreCase("list");
-        if (args.length > 2 || (restore && args.length != 2)
-                || (!restore && !list && args.length == 2 && !args[1].equalsIgnoreCase("create"))) {
+        boolean verify = !restore && args.length == 3 && args[1].equalsIgnoreCase("verify");
+        boolean items = !restore && args.length == 2 && args[1].equalsIgnoreCase("items");
+        boolean full = restore && args.length == 3 && args[2].equalsIgnoreCase("full");
+        boolean create = !restore && (args.length == 1 || args.length == 2 && args[1].equalsIgnoreCase("create"));
+        if (!verify && !items && !full && !list && !create && !(restore && args.length == 2)) {
             sender.sendMessage(lang().msg("archive-help"));
             sender.sendMessage(lang().msg("restore-help"));
             return;
         }
         if (storage.archiveBusy()) { sender.sendMessage(lang().prefixed("archive-busy")); return; }
-        if (!restore && !list && storage.size() == 0) {
+        if (items && storage.size() == 0) {
             sender.sendMessage(lang().prefixed("archive-empty"));
             return;
         }
-        String id = restore ? args[1].replaceFirst("[.]uie$", "")
+        String id = restore || verify ? args[verify ? 2 : 1].replaceFirst("[.]uie$", "")
                 : java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
                 + "-" + java.util.UUID.randomUUID().toString().substring(0, 8);
         if (!id.matches("[A-Za-z0-9_-]{1,80}")) {
@@ -535,13 +540,20 @@ public class UltimateItemsEditorCommand implements CommandExecutor, TabCompleter
         if (list) {
             task = storage.backupList().thenApplyAsync(ids -> lang().prefixed("archive-list",
                     "%count%", String.valueOf(ids.size()), "%ids%", String.join(", ", ids)), storage.mainThreadExecutor());
+        } else if (verify) {
+            task = storage.verify(id).thenApply(info -> "§aIntegridad verificada · .uie v" + info.version()
+                    + " · " + info.items() + " objetos · " + info.assets() + " archivos");
         } else if (restore) {
-            task = storage.restore(id).thenApplyAsync(result -> lang().prefixed("restore-done",
+            task = storage.restore(id,full).thenApplyAsync(result -> lang().prefixed("restore-done",
                     "%count%", String.valueOf(result.restored), "%skip%", String.valueOf(result.skipped),
-                    "%failed%", String.valueOf(result.failed)), storage.mainThreadExecutor());
+                    "%failed%", String.valueOf(result.failed)) + (full ? result.failed > 0
+                    ? "§c No se importaron archivos por errores al guardar objetos."
+                    : "§7 Archivos nuevos " + result.addedFiles + " · Existentes " + result.skippedFiles
+                    + " · Revisa antes de /ie reload." : ""), storage.mainThreadExecutor());
         } else {
-            task = storage.backup(id).thenApplyAsync(count -> lang().prefixed("archive-done",
-                    "%count%", String.valueOf(count), "%id%", id), storage.mainThreadExecutor());
+            task = storage.backup(id,!items).thenApplyAsync(info -> lang().prefixed("archive-done",
+                    "%count%", String.valueOf(info.items()), "%id%", id) + " §7· " + info.assets() + " archivos",
+                    storage.mainThreadExecutor());
         }
         task.whenCompleteAsync((message, error) -> {
             storage.archiveBusy(false);

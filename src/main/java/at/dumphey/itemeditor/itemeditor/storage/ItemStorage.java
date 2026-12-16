@@ -301,6 +301,8 @@ public class ItemStorage {
     }
 
     static String serializeItem(SerializedItem item) throws IOException {
+        String nativePayload = NativeStack.encode(item);
+        if (nativePayload != null) return nativePayload;
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (BukkitObjectOutputStream output = new BukkitObjectOutputStream(bytes)) {
             output.writeUTF(item.getName());
@@ -313,6 +315,7 @@ public class ItemStorage {
 
     static SerializedItem deserializeItem(String data) throws IOException, ClassNotFoundException {
         if (data.length() > ItemFiles.MAX_PAYLOAD) throw new IOException("Item exceeds the size limit");
+        if (data.startsWith("U2:")) return NativeStack.decode(data);
         final byte[] bytes = Base64.getDecoder().decode(data);
         try (BukkitObjectInputStream input = new BukkitObjectInputStream(new ByteArrayInputStream(bytes))) {
             input.setObjectInputFilter(info -> info.depth() > 96 || info.references() > 100_000
@@ -344,14 +347,31 @@ public class ItemStorage {
 
     // The single writer runs after earlier mutations and before subsequent ones.
     public CompletableFuture<Integer> backup(String id) {
+        return backup(id,false).thenApply(BackupInfo::items);
+    }
+
+    public record BackupInfo(int items, int assets, int version) {}
+
+    public CompletableFuture<BackupInfo> verify(String id) {
+        return archiveTask(() -> {
+            var data = ItemArchive.snapshot(backups,id);
+            return new BackupInfo(data.items().size(),data.assets().size(),data.version());
+        });
+    }
+
+    public CompletableFuture<BackupInfo> backup(String id,boolean includeAssets) {
+        boolean textures = plugin.getConfig().getBoolean("backups.include-textures",true);
         Map<String, SerializedItem> snapshot = new HashMap<>(storedItems);
         return archiveTask(() -> {
             if (!durable.equals(snapshot)) throw new IOException("Pending item save failed");
-            ItemArchive.write(backups, id, new ArrayList<>(snapshot.keySet()), key -> {
+            Map<String,byte[]> assets = includeAssets ? BackupAssets.collect(directory.getParent(),textures) : Map.of();
+            var keys = new ArrayList<>(snapshot.keySet());
+            Collections.sort(keys);
+            ItemArchive.write(backups, id, keys, key -> {
                 Path file = files.primary(key);
                 return ItemFiles.read(recovered.contains(key) ? ItemFiles.backup(file) : file);
-            });
-            return snapshot.size();
+            },assets);
+            return new BackupInfo(snapshot.size(),assets.size(),2);
         });
     }
 
@@ -371,12 +391,16 @@ public class ItemStorage {
     public void archiveBusy(boolean value) { archiveBusy = value; }
 
     public static final class RestoreResult {
-        public int restored, skipped, failed;
+        public int restored, skipped, failed, addedFiles, skippedFiles;
     }
 
     public CompletableFuture<RestoreResult> restore(String id) {
-        return archiveTask(() -> ItemArchive.read(backups, id)).thenComposeAsync(records -> {
-            ImportJob job = new ImportJob(records);
+        return restore(id,false);
+    }
+
+    public CompletableFuture<RestoreResult> restore(String id,boolean assets) {
+        return archiveTask(() -> ItemArchive.snapshot(backups,id)).thenComposeAsync(snapshot -> {
+            ImportJob job = new ImportJob(snapshot.items(),assets ? snapshot.assets() : Map.of());
             job.run();
             return job.done;
         }, mainThreadExecutor());
@@ -391,7 +415,11 @@ public class ItemStorage {
         final RestoreResult counts = new RestoreResult();
         int decoded, cursor;
 
-        ImportJob(List<byte[]> records) { this.records = records; }
+        final Map<String,byte[]> assets;
+        ImportJob(List<byte[]> records,Map<String,byte[]> assets) {
+            this.records = records;
+            this.assets = assets;
+        }
 
         public void run() {
             try {
@@ -408,7 +436,18 @@ public class ItemStorage {
                     mainThreadExecutor().execute(this);
                     return;
                 }
-                if (cursor == items.size()) { done.complete(counts); return; }
+                if (cursor == items.size()) {
+                    if (assets.isEmpty() || counts.failed != 0) done.complete(counts);
+                    else archiveTask(() -> BackupAssets.install(directory.getParent(),assets)).whenComplete((result,error) -> {
+                        if (error != null) done.completeExceptionally(error);
+                        else {
+                            counts.addedFiles = result.added();
+                            counts.skippedFiles = result.skipped();
+                            done.complete(counts);
+                        }
+                    });
+                    return;
+                }
                 List<CompletableFuture<Void>> writes = new ArrayList<>();
                 int end = Math.min(items.size(), cursor + 16);
                 do {

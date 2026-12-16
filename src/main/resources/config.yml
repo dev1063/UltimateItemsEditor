@@ -132,6 +132,10 @@ workshop:
     legendary: {price: 24, success: [30, 75], destruction: [30, 60]}
   supplies: {powder: 4, safety: 4, protector: 10, extract: 12, reroll: 5, slot: 15, mystery: 3}
 
+# /ie backup incluye también las definiciones. /ie backup items exporta solo los objetos.
+backups:
+  include-textures: true
+
 # Performance limits shared by the custom enchantment catalog.
 enchantment-performance:
   # Límites globales de excavación. Se cede el turno al alcanzar el primero.

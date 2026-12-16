@@ -123,6 +123,7 @@ public final class CatalogRuntimeCheck {
             at.dumphey.itemeditor.textures.SelectionCheck.run(pick);
             engine.shutdown();
             ProgressionCheck.run(plugin, player);
+            at.dumphey.itemeditor.itemeditor.storage.NativeStackCheck.run(pick);
             require(!engine.isPeriodicRunning() && engine.getListenerCount() == 0, "Shutdown");
             System.out.println("MockBukkit: compiled 100 enchantments, applied and removed " + levels + " levels");
         } finally {

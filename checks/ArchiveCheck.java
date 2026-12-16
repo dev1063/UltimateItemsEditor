@@ -45,7 +45,44 @@ public class ArchiveCheck {
         Files.write(file,bytes);
         reject(() -> ItemArchive.read(dir,"test"));
         Files.delete(file);
-        Files.delete(dir);
+        var root = Files.createDirectory(dir.resolve("source"));
+        Files.writeString(root.resolve("config.yml"),"test: ok");
+        Files.createDirectory(root.resolve("customitems"));
+        Files.writeString(root.resolve("customitems/espada.yml"),"skills: {}");
+        Files.createDirectory(root.resolve("palettes"));
+        Files.writeString(root.resolve("palettes/original.yml"),"style: original");
+        Files.createDirectories(root.resolve("textures/models"));
+        Files.writeString(root.resolve("textures/models/test.bbmodel"),"{}");
+        Files.writeString(root.resolve("private.dat"),"never");
+        var assets = BackupAssets.collect(root,true);
+        if (assets.size() != 4 || BackupAssets.collect(root,false).size() != 3) throw new AssertionError("Wrong scope");
+        ItemArchive.write(dir,"full",List.of("x"),ItemFiles::encode,assets);
+        var data = ItemArchive.snapshot(dir,"full");
+        if (data.version()!=2 || data.items().size()!=1 || data.assets().size()!=4) throw new AssertionError();
+        var target = Files.createDirectory(dir.resolve("target"));
+        Files.writeString(target.resolve("config.yml"),"unchanged");
+        var imported = BackupAssets.install(target,data.assets());
+        if (imported.added()!=3 || imported.skipped()!=1 || !Files.readString(target.resolve("config.yml")).equals("unchanged")
+                || !Files.readString(target.resolve("palettes/original.yml")).equals("style: original")
+                || BackupAssets.install(target,data.assets()).added()!=0) throw new AssertionError("Overwrite");
+        reject(() -> ItemArchive.write(dir,"bad",List.of(),ItemFiles::encode,Map.of("../config.yml",new byte[1])));
+        reject(() -> BackupAssets.install(target,Map.of("customitems/../../other.yml",new byte[1])));
+        var outside = Files.createDirectory(dir.resolve("outside"));
+        Files.createSymbolicLink(target.resolve("rules"),outside);
+        reject(() -> BackupAssets.install(target,Map.of("rules/other.yml",new byte[1])));
+        if (Files.exists(outside.resolve("other.yml"))) throw new AssertionError();
+        try (var out = new DataOutputStream(new java.util.zip.GZIPOutputStream(Files.newOutputStream(dir.resolve("old.uie"))))) {
+            out.writeUTF("UltimateItemsEditor/items/1");
+            out.writeInt(1);
+            var record = ItemFiles.encode(payload);
+            out.writeInt(record.length);
+            out.write(record);
+        }
+        if (ItemArchive.snapshot(dir,"old").version()!=1 || ItemArchive.read(dir,"old").size()!=1) throw new AssertionError();
+        try (var paths = Files.walk(dir)) {
+            for (var path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
+        }
+        System.out.println("Legacy + v2 archives, assets, safe paths and no overwrite OK");
         System.out.println("2000 records OK; duplicate, traversal, empty, write failure, truncation and CRC rejected");
     }
 }

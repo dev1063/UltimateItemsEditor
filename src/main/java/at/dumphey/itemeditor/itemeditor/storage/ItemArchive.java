@@ -8,6 +8,8 @@ import java.util.zip.*;
 /** Versioned, bounded container. No paths from the archive are extracted. */
 final class ItemArchive {
     private static final String MAGIC = "UltimateItemsEditor/items/1";
+    private static final String V2 = "UltimateItemsEditor/items/2";
+    record Snapshot(List<byte[]> items, Map<String,byte[]> assets, int version) {}
     private static final int MAX_COUNT = 100000;
     private static final long MAX_BYTES = 128L * 1024 * 1024;
 
@@ -21,13 +23,17 @@ final class ItemArchive {
     interface Source { byte[] get(String name) throws IOException; }
 
     static void write(Path dir, String id, List<String> names, Source source) throws IOException {
+        write(dir,id,names,source,Map.of());
+    }
+
+    static void write(Path dir, String id, List<String> names, Source source, Map<String,byte[]> assets) throws IOException {
         Path target = resolve(dir, id);
-        if (names.isEmpty() || names.size() > MAX_COUNT) throw new IOException("Invalid item count");
+        if ((names.isEmpty() && assets.isEmpty()) || names.size() > MAX_COUNT) throw new IOException("Invalid item count");
         Path tmp = Files.createTempFile(dir, "uie-", ".tmp");
         try {
             try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(
                     new BufferedOutputStream(Files.newOutputStream(tmp))))) {
-                out.writeUTF(MAGIC);
+                out.writeUTF(V2);
                 out.writeInt(names.size());
                 long total = 0;
                 for (String name : names) {
@@ -36,6 +42,7 @@ final class ItemArchive {
                     out.writeInt(data.length);
                     out.write(data);
                 }
+                BackupAssets.write(out,assets);
             }
             Files.move(tmp, target);
         } finally {
@@ -44,14 +51,20 @@ final class ItemArchive {
     }
 
     static List<byte[]> read(Path dir, String id) throws IOException {
+        return snapshot(dir,id).items();
+    }
+
+    static Snapshot snapshot(Path dir, String id) throws IOException {
         Path file = resolve(dir, id);
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) > MAX_BYTES * 2)
             throw new IOException("Backup not found or too large");
         try (DataInputStream in = new DataInputStream(new GZIPInputStream(
                 new BufferedInputStream(Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS))))) {
-            if (!MAGIC.equals(in.readUTF())) throw new IOException("Unknown backup version");
+            String magic = in.readUTF();
+            boolean v2 = V2.equals(magic);
+            if (!v2 && !MAGIC.equals(magic)) throw new IOException("Unknown backup version");
             int count = in.readInt();
-            if (count < 1 || count > MAX_COUNT) throw new IOException("Invalid item count");
+            if (count < (v2 ? 0 : 1) || count > MAX_COUNT) throw new IOException("Invalid item count");
             List<byte[]> records = new ArrayList<>();
             long total = 0;
             for (int i = 0; i < count; i++) {
@@ -64,8 +77,10 @@ final class ItemArchive {
                 if (!Arrays.equals(record, ItemFiles.encode(payload))) throw new IOException("Invalid item record");
                 records.add(record);
             }
+            Map<String,byte[]> assets = v2 ? BackupAssets.read(in) : Map.of();
+            if (count == 0 && assets.isEmpty()) throw new IOException("Empty backup");
             if (in.read() != -1) throw new IOException("Unexpected backup data");
-            return records;
+            return new Snapshot(records,assets,v2 ? 2 : 1);
         }
     }
 
