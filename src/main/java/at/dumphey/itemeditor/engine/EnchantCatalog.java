@@ -79,6 +79,12 @@ public final class EnchantCatalog {
         combat.stop();
     }
 
+    private java.util.Set<String> restricted = java.util.Set.of();
+    public boolean restricted(String id) { return restricted.contains(id) || restricted.contains("*"); }
+    List<Entry> publicEntries() {
+        return entries.values().stream().filter(entry -> !restricted(entry.id())).toList();
+    }
+
     List<Rule> load() {
         conflicts.clear();
         org.bukkit.configuration.Configuration config = engine.plugin().getConfig();
@@ -114,7 +120,25 @@ public final class EnchantCatalog {
             entries.clear();
             return Collections.emptyList();
         }
-        return compile(yaml);
+        var compiled = compile(yaml);
+        String path = "custom-enchant-acquisition.blacklist";
+        java.util.Set<String> excluded = new java.util.HashSet<>();
+        if (config.contains(path) && !config.isList(path)) {
+            engine.plugin().getLogger().warning(path + " debe ser una lista. Adquisición pública suspendida.");
+            excluded.add("*");
+        }
+        for (Object value : config.getList(path, java.util.List.of())) {
+            String id = String.valueOf(value).trim().toLowerCase(java.util.Locale.ROOT);
+            if (!(value instanceof String) || (!id.equals("*") && !ItemTags.isValidId(id))) {
+                engine.plugin().getLogger().warning(path + " contiene un ID inválido. Adquisición pública suspendida.");
+                excluded.add("*");
+            } else {
+                if (!id.equals("*") && !entries.containsKey(id)) engine.plugin().getLogger().warning(path + " · ID desconocido " + id);
+                excluded.add(id);
+            }
+        }
+        restricted = java.util.Set.copyOf(excluded);
+        return compiled;
     }
 
     private void upgrade(File file, YamlConfiguration yaml) {

@@ -140,9 +140,9 @@ final class VanillaEnchantAcquisition implements Listener {
                     rarity.villagerWeight), 0, 10_000);
         }
         anvilCost = clamp(config.getInt(CONFIG + "anvil.base-level-cost", 3), 1, 32);
-        if (villagers) tradeEntries = catalog.entries();
+        if (villagers) tradeEntries = catalog.publicEntries();
         if (table) {
-            for (EnchantCatalog.Entry entry : catalog.entries()) {
+            for (EnchantCatalog.Entry entry : catalog.publicEntries()) {
                 for (Material material : entry.materials()) {
                     byMaterial.computeIfAbsent(material, key -> new ArrayList<>()).add(entry);
                 }
@@ -279,8 +279,10 @@ final class VanillaEnchantAcquisition implements Listener {
             }
         }
         if (event.getRawSlot() != 2) return;
-        if (!villagers && event.getInventory() instanceof MerchantInventory && readBook(event.getCurrentItem()) != null) {
-            event.setCancelled(true);
+        if (event.getInventory() instanceof MerchantInventory) {
+            Book offered = readBook(event.getCurrentItem());
+            if (offered != null && (!villagers || offered == Book.INVALID || catalog.restricted(offered.id)))
+                event.setCancelled(true);
             return;
         }
         if (!(event.getInventory() instanceof AnvilInventory)) return;

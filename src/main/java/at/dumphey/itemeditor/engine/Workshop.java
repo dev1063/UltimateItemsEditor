@@ -33,11 +33,16 @@ final class Workshop {
     private final int forgeRate, recycleRate, safety;
     private final NamespacedKey slotLine;
     private boolean closed;
+    private final boolean forgeEnabled, recyclingEnabled, shopEnabled;
 
     Workshop(TriggerEngine engine, EnchantCatalog catalog, VanillaEnchantAcquisition books) {
         this.engine = engine;
         this.catalog = catalog;
         this.books = books;
+        var config = engine.plugin().getConfig();
+        forgeEnabled = config.getBoolean("workshop.forge-enabled",true);
+        recyclingEnabled = config.getBoolean("workshop.recycling-enabled",true);
+        shopEnabled = config.getBoolean("workshop.shop-enabled",true);
         slotLine = new NamespacedKey(engine.plugin(), "slots_line");
         forgeRate = setting("forge-per-level", 3, 100);
         recycleRate = setting("recycling-xp", 7, 100);
@@ -52,7 +57,7 @@ final class Workshop {
                     range(path + "destruction", 5 + n * 5, 25 + n * 8), new ArrayList<>()));
             prices.put("sealed_" + rarity.key(), setting(path + "price", defaults[n], 10000));
         }
-        for (var entry : catalog.entries()) {
+        for (var entry : catalog.publicEntries()) {
             for (int level = 1; level <= entry.maxLevel(); level++)
                 categories.get(entry.rarityKey(level)).entries.add(new Reward(entry, level));
         }
@@ -170,7 +175,7 @@ final class Workshop {
             List<Reward> candidates = new ArrayList<>();
             tags.getEnchants().forEach((id, level) -> {
                 var entry = catalog.get(id);
-                if (entry != null && level > 0 && level <= entry.maxLevel()) candidates.add(new Reward(entry, level));
+                if (entry != null && !catalog.restricted(id) && level > 0 && level <= entry.maxLevel()) candidates.add(new Reward(entry, level));
             });
             if (candidates.isEmpty()) return false;
             Reward chosen = candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
@@ -200,10 +205,10 @@ final class Workshop {
     record Quote(ItemStack left, ItemStack right, ItemStack output, int levels, int points) {}
 
     Quote forge(ItemStack left, ItemStack right) {
-        if (left.getAmount() != 1 || right.getAmount() != 1) return null;
+        if (!forgeEnabled || left.getAmount() != 1 || right.getAmount() != 1) return null;
         Book a = books.readBook(left), b = books.readBook(right);
         if (a == null || b == null || a == Book.INVALID || b == Book.INVALID
-                || !a.id.equals(b.id) || a.level != b.level) return null;
+                || catalog.restricted(a.id) || !a.id.equals(b.id) || a.level != b.level) return null;
         var entry = catalog.get(a.id);
         int next = a.level + 1;
         if (next > entry.maxLevel()) return null;
@@ -213,7 +218,7 @@ final class Workshop {
     }
 
     Quote recycle(ItemStack item) {
-        if (item.getAmount() != 1) return null;
+        if (!recyclingEnabled || item.getAmount() != 1) return null;
         Book book = books.readBook(item);
         if (book == Book.INVALID) return null;
         if (book != null) return new Quote(item.clone(), null, books.createSupply("mystery"), 0, recycleRate * book.level);
@@ -272,7 +277,7 @@ final class Workshop {
                 return;
             }
             int pos = 10;
-            for (var offer : prices.entrySet()) {
+            if (shopEnabled) for (var offer : prices.entrySet()) {
                 String id = offer.getKey();
                 ItemStack icon = books.createSupply(id);
                 if (icon == null || offer.getValue() == 0) continue;
@@ -285,13 +290,13 @@ final class Workshop {
                 button(pos++, icon, () -> { order = id; update(); });
                 if (pos == 17) pos = 19;
             }
-            button(38, ItemBuilder.uiItem(Material.ANVIL, "§6Forja", "Un libro idéntico en cada mano.",
+            if (forgeEnabled) button(38, ItemBuilder.uiItem(Material.ANVIL, "§6Forja", "Un libro idéntico en cada mano.",
                     "Sube un nivel y conserva las mejores tasas."), () -> {
                 quote = forge(player.getInventory().getItemInMainHand(), player.getInventory().getItemInOffHand());
-                if (quote == null) player.sendMessage("§eUsa dos libros del mismo tipo y nivel inferior al máximo.");
+                if (quote == null) player.sendMessage("§eUsa dos libros públicos iguales de nivel inferior al máximo.");
                 else update();
             });
-            button(40, ItemBuilder.uiItem(Material.GRINDSTONE, "§cReciclaje", "El objeto de tu mano se destruye.",
+            if (recyclingEnabled) button(40, ItemBuilder.uiItem(Material.GRINDSTONE, "§cReciclaje", "El objeto de tu mano se destruye.",
                     "Recuperas experiencia y polvo misterioso."), () -> {
                 quote = recycle(player.getInventory().getItemInMainHand());
                 if (quote == null) player.sendMessage("§eSostén un libro o equipo con encantamientos del catálogo.");

@@ -1,4 +1,4 @@
-# UltimateItemsEditor 3.1.0 | /ie modules | /ie modules consumables off
+# UltimateItemsEditor 3.1.1 | /ie modules | /ie modules consumables off
 # Usa true o false sin comillas. Guarda y ejecuta /ie reload para aplicar.
 # /ie rules reload solo recarga las reglas y sus ajustes internos.
 modules:
@@ -77,6 +77,10 @@ triggers:
 # Optional ways to obtain catalog enchantments through native Minecraft interfaces.
 # Requires modules.custom-enchantments and modules.triggers. Reload with /ie rules reload.
 custom-enchant-acquisition:
+  # Por ID, todos los niveles. Ejemplo [viper, revive]. ['*'] reserva todo.
+  # Excluye mesa, aldeanos, libros sellados, forja y extracción.
+  # Puedes seguir entregando libros con /ie enchant give y usarlos.
+  blacklist: []
   token-material: ENCHANTED_BOOK
   hands:
     enabled: true
@@ -113,6 +117,9 @@ custom-enchant-acquisition:
 
 # Taller de encantamientos. Precios en niveles de experiencia, 0 retira la oferta.
 workshop:
+  shop-enabled: true
+  forge-enabled: true
+  recycling-enabled: true
   extra-slots: 4
   forge-per-level: 3
   recycling-xp: 7

@@ -66,6 +66,7 @@ public final class EnchantHelpScreen extends UiScreen {
         for (int i = page * PAGE_SIZE; i < Math.min(entries.size(), (page + 1) * PAGE_SIZE); i++) {
             var entry = entries.get(i);
             List<String> lore = new ArrayList<>();
+            if (catalog.restricted(entry.id())) lore.add("§6★ Exclusivo · Entrega especial");
             lore.add("§7Nivel máximo §f" + entry.maxLevel());
             if (entry.activation(1) != 100 || entry.activation(entry.maxLevel()) != 100) {
                 var chances = new java.util.ArrayList<String>();

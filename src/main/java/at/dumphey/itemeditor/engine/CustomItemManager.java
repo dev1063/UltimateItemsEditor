@@ -175,6 +175,52 @@ public final class CustomItemManager {
         return store(current.getId(), raw, null);
     }
 
+    public static final List<String> STYLE_OPTIONS = List.of("name","lore-add","lore-remove","unbreakable",
+            "glint","hide-attributes","leather-color");
+
+    /** Change only the selected field on a copy. Existing skills, tags and templates remain attached. */
+    public CustomItem style(String id,String field,String value) throws ConfigException, IOException {
+        var item = require(id).getTemplate();
+        var meta = item.getItemMeta();
+        var pc = new ParseContext(engine,"style." + field);
+        if (meta == null || value.isBlank() || value.length() > 512) throw pc.error("Valor vacío o demasiado largo");
+        switch (field) {
+            case "name" -> meta.setDisplayName(value.equalsIgnoreCase("reset") ? null
+                    : at.dumphey.itemeditor.utils.ColorUtils.translateColors(value));
+            case "lore-add", "lore-remove" -> {
+                var lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<String>();
+                if (field.equals("lore-add")) {
+                    if (lore.size() >= 128) throw pc.error("Límite de 128 líneas");
+                    lore.add(at.dumphey.itemeditor.utils.ColorUtils.translateColors(value));
+                } else {
+                    int line;
+                    try { line = Integer.parseInt(value); } catch (NumberFormatException ex) { line = 0; }
+                    if (line < 1 || line > lore.size()) throw pc.error("Indica una línea existente empezando por 1");
+                    lore.remove(line-1);
+                }
+                meta.setLore(lore.isEmpty() ? null : lore);
+            }
+            case "unbreakable" -> meta.setUnbreakable(Cfg.bool(value,pc));
+            case "glint" -> {
+                if (!at.dumphey.itemeditor.compatibility.VersionUtils.hasModernItemApi()) throw pc.error("Requiere API moderna");
+                meta.setEnchantmentGlintOverride(value.equalsIgnoreCase("reset") ? null : Boolean.valueOf(Cfg.bool(value,pc)));
+            }
+            case "hide-attributes" -> {
+                var flag = org.bukkit.inventory.ItemFlag.HIDE_ATTRIBUTES;
+                if (Cfg.bool(value,pc)) meta.addItemFlags(flag);
+                else meta.removeItemFlags(flag);
+            }
+            case "leather-color" -> {
+                if (!(meta instanceof org.bukkit.inventory.meta.LeatherArmorMeta leather)
+                        || !value.matches("#?[0-9a-fA-F]{6}")) throw pc.error("Usa una armadura de cuero y #RRGGBB");
+                leather.setColor(org.bukkit.Color.fromRGB(Integer.parseInt(value.replace("#",""),16)));
+            }
+            default -> throw pc.error(String.join(", ",STYLE_OPTIONS));
+        }
+        if (!item.setItemMeta(meta)) throw pc.error("Metadatos incompatibles");
+        return update(id,item);
+    }
+
     public boolean delete(String id) throws IOException {
         final String clean = ItemTags.normalize(id);
         if (byId.remove(clean) == null) {

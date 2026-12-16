@@ -122,6 +122,7 @@ public final class CatalogRuntimeCheck {
             System.out.println("Drop batch, owner, cancellation, metadata, Silk Touch and partial inventory OK");
             at.dumphey.itemeditor.textures.SelectionCheck.run(pick);
             engine.shutdown();
+            ProgressionCheck.run(plugin, player);
             require(!engine.isPeriodicRunning() && engine.getListenerCount() == 0, "Shutdown");
             System.out.println("MockBukkit: compiled 100 enchantments, applied and removed " + levels + " levels");
         } finally {

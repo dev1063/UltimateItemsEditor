@@ -295,6 +295,41 @@ public final class Actions {
             return ctx -> ctx.engine().afterAttack(ctx, effect);
         });
 
+        engine.registerAction("dash", (cfg, pc) -> {
+            double speed = bounded(cfg,pc,0.1,2.5);
+            return ctx -> {
+                Player p = ctx.player;
+                if (p.isDead() || p.isInsideVehicle() || p.isGliding()) return;
+                var velocity = p.getLocation().getDirection().multiply(speed);
+                p.setVelocity(velocity.setY(Math.max(-0.4,Math.min(0.65,velocity.getY()))));
+            };
+        });
+        engine.registerAction("air", (cfg, pc) -> {
+            int ticks = (int) bounded(cfg,pc,1,1200);
+            return ctx -> ctx.player.setRemainingAir(Math.min(ctx.player.getMaximumAir(),ctx.player.getRemainingAir()+ticks));
+        });
+        engine.registerAction("extinguish", (cfg, pc) -> {
+            Who recipient = who(cfg,Who.SELF,pc);
+            return ctx -> {
+                Entity e = recipient.resolve(ctx);
+                if (e != null && e.getFireTicks() > 0) e.setFireTicks(0);
+            };
+        });
+        engine.registerAction("cleanse", (cfg, pc) -> {
+            var key = NamespacedKey.fromString(String.valueOf(cfg).toLowerCase(Locale.ROOT));
+            var effect = key == null ? null : PotionEffectType.getByKey(key);
+            if (effect == null) throw pc.error("unknown potion effect");
+            return ctx -> ctx.player.removePotionEffect(effect);
+        });
+        engine.registerAction("experience", (cfg, pc) -> {
+            int points = (int) bounded(cfg,pc,1,10000);
+            return ctx -> ctx.player.giveExp(points);
+        });
+        engine.registerAction("thaw", (cfg, pc) -> {
+            int ticks = (int) bounded(cfg,pc,1,1200);
+            return ctx -> ctx.player.setFreezeTicks(Math.max(0,ctx.player.getFreezeTicks()-ticks));
+        });
+
         engine.registerAction("feed", (cfg, pc) -> {
             final Object[] parsed = amountAndTarget(cfg, pc, Who.SELF);
             final int amount = (int) Math.round((Double) parsed[0]);
@@ -448,6 +483,13 @@ public final class Actions {
                 a.execute(ctx);
             }
         };
+    }
+
+    private static double bounded(Object value, ParseContext pc, double min, double max) throws ConfigException {
+        double n = Cfg.number(value,pc);
+        if (!Double.isFinite(n) || n < min || n > max || (min == 1 && n != Math.floor(n)))
+            throw pc.error("invalid amount (" + min + " .. " + max + ")");
+        return n;
     }
 
     private static Template displayText(Object value, ParseContext pc) throws ConfigException {
