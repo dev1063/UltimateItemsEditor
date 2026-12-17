@@ -25,7 +25,8 @@ final class MythicMobLookup {
 
     void load() {
         stop();
-        if (!owner.getConfig().getBoolean("integrations.mythicmobs.enabled", true)) return;
+        if (owner instanceof at.dumphey.itemeditor.UltimateItemsEditor
+                && !((at.dumphey.itemeditor.UltimateItemsEditor) owner).modules().active("mythicmobs")) return;
         final Plugin plugin = owner.getServer().getPluginManager().getPlugin("MythicMobs");
         if (plugin == null || !plugin.isEnabled()) return;
         try {

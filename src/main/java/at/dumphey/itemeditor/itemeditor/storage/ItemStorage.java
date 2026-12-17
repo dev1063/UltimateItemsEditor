@@ -74,19 +74,14 @@ public class ItemStorage {
         return thread;
     });
 
-    public void reload() {
-        plugin.getLogger().info("Reloading items.");
-        if (!pending.isEmpty()) {
-            try {
-                io.submit(() -> { }).get(10, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            } catch (ExecutionException | TimeoutException | RejectedExecutionException e) {
-                plugin.getLogger().log(Level.WARNING, "Could not flush items before reloading", e);
-                return;
-            }
-        }
+    public boolean busy() { return archiveBusy || !pending.isEmpty() || queuedBytes.get() > 0; }
+
+    public void clearSortedCache() { sortedCache = null; }
+
+    public void reload() { reloadChecked(); }
+
+    public boolean reloadChecked() {
+        if (busy() || io.isShutdown()) return false;
         final Map<String, SerializedItem> loadedItems = new HashMap<>();
         final Set<String> recoveredItems = new HashSet<>();
         try {
@@ -105,11 +100,16 @@ public class ItemStorage {
             }
         } catch (IOException | RuntimeException ex) {
             plugin.getLogger().log(Level.SEVERE, "Could not read the saved item directory", ex);
-            return;
+            return false;
         }
         pending.clear();
         recovered.clear();
         recovered.addAll(recoveredItems);
+        loadedItems.replaceAll((key, item) -> {
+            SerializedItem previous = durable.get(key);
+            return previous != null && java.util.Objects.equals(previous.getCategory(), item.getCategory())
+                    && previous.getItemStack().equals(item.getItemStack()) ? previous : item;
+        });
         storedItems.clear();
         storedItems.putAll(loadedItems);
         durable.clear();
@@ -117,6 +117,7 @@ public class ItemStorage {
         sortedCache = null;
         loaded = true;
         plugin.getLogger().info("Loaded " + storedItems.size() + " items from storage.");
+        return true;
     }
 
     /** Waits (at most 10 seconds) for the queued writes during plugin shutdown. */
@@ -300,6 +301,8 @@ public class ItemStorage {
     }
 
     static String serializeItem(SerializedItem item) throws IOException {
+        String nativePayload = NativeStack.encode(item);
+        if (nativePayload != null) return nativePayload;
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (BukkitObjectOutputStream output = new BukkitObjectOutputStream(bytes)) {
             output.writeUTF(item.getName());
@@ -312,6 +315,7 @@ public class ItemStorage {
 
     static SerializedItem deserializeItem(String data) throws IOException, ClassNotFoundException {
         if (data.length() > ItemFiles.MAX_PAYLOAD) throw new IOException("Item exceeds the size limit");
+        if (data.startsWith("U2:")) return NativeStack.decode(data);
         final byte[] bytes = Base64.getDecoder().decode(data);
         try (BukkitObjectInputStream input = new BukkitObjectInputStream(new ByteArrayInputStream(bytes))) {
             input.setObjectInputFilter(info -> info.depth() > 96 || info.references() > 100_000
@@ -332,5 +336,151 @@ public class ItemStorage {
 
     private String cleanName(String name) {
         return name.toLowerCase().trim();
+    }
+
+    private final Path backups = directory.resolveSibling("backups");
+    private boolean archiveBusy;
+
+    public CompletableFuture<List<String>> backupList() {
+        return archiveTask(() -> ItemArchive.list(backups));
+    }
+
+    // The single writer runs after earlier mutations and before subsequent ones.
+    public CompletableFuture<Integer> backup(String id) {
+        return backup(id,false).thenApply(BackupInfo::items);
+    }
+
+    public record BackupInfo(int items, int assets, int version) {}
+
+    public CompletableFuture<Integer> extract(String id) {
+        return archiveTask(() -> {
+            var data = ItemArchive.snapshot(backups,id);
+            if (data.assets().isEmpty()) return 0;
+            Path folder = backups.resolve(id + "-files");
+            Files.createDirectories(folder);
+            return BackupAssets.install(folder,data.assets()).added();
+        });
+    }
+
+    public CompletableFuture<BackupInfo> verify(String id) {
+        return archiveTask(() -> {
+            var data = ItemArchive.snapshot(backups,id);
+            return new BackupInfo(data.items().size(),data.assets().size(),data.version());
+        });
+    }
+
+    public CompletableFuture<BackupInfo> backup(String id,boolean includeAssets) {
+        boolean textures = plugin.getConfig().getBoolean("backups.include-textures",true);
+        Map<String, SerializedItem> snapshot = new HashMap<>(storedItems);
+        return archiveTask(() -> {
+            if (!durable.equals(snapshot)) throw new IOException("Pending item save failed");
+            Map<String,byte[]> assets = includeAssets ? BackupAssets.collect(directory.getParent(),textures) : Map.of();
+            var keys = new ArrayList<>(snapshot.keySet());
+            Collections.sort(keys);
+            ItemArchive.write(backups, id, keys, key -> {
+                Path file = files.primary(key);
+                return ItemFiles.read(recovered.contains(key) ? ItemFiles.backup(file) : file);
+            },assets);
+            return new BackupInfo(snapshot.size(),assets.size(),2);
+        });
+    }
+
+    private <T> CompletableFuture<T> archiveTask(java.util.concurrent.Callable<T> action) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        if (!loaded || io.isShutdown()) return CompletableFuture.failedFuture(new IOException("Storage unavailable"));
+        try {
+            io.execute(() -> {
+                try { result.complete(action.call()); }
+                catch (Exception error) { result.completeExceptionally(error); }
+            });
+        } catch (RejectedExecutionException full) { result.completeExceptionally(full); }
+        return result;
+    }
+
+    public boolean archiveBusy() { return archiveBusy; }
+    public void archiveBusy(boolean value) { archiveBusy = value; }
+
+    public static final class RestoreResult {
+        public int restored, skipped, failed, addedFiles, skippedFiles;
+    }
+
+    public CompletableFuture<RestoreResult> restore(String id) {
+        return restore(id,false);
+    }
+
+    public CompletableFuture<RestoreResult> restore(String id,boolean assets) {
+        return archiveTask(() -> ItemArchive.snapshot(backups,id)).thenComposeAsync(snapshot -> {
+            ImportJob job = new ImportJob(snapshot.items(),assets ? snapshot.assets() : Map.of());
+            job.run();
+            return job.done;
+        }, mainThreadExecutor());
+    }
+
+    // Validate every Bukkit object before writing any. Bound main-thread work and queue depth.
+    private final class ImportJob implements Runnable {
+        final List<byte[]> records;
+        final List<SerializedItem> items = new ArrayList<>();
+        final Set<String> names = new HashSet<>();
+        final CompletableFuture<RestoreResult> done = new CompletableFuture<>();
+        final RestoreResult counts = new RestoreResult();
+        int decoded, cursor;
+
+        final Map<String,byte[]> assets;
+        ImportJob(List<byte[]> records,Map<String,byte[]> assets) {
+            this.records = records;
+            this.assets = assets;
+        }
+
+        public void run() {
+            try {
+                long start = System.nanoTime();
+                if (decoded < records.size()) {
+                    int end = Math.min(records.size(), decoded + 24);
+                    do {
+                        SerializedItem item = deserializeItem(ItemFiles.payload(records.set(decoded++, null)));
+                        String key = cleanName(item.getName());
+                        if (!names.add(key) || !key.equals(item.getName()) || item.getItemStack().getType().isAir()
+                                || item.getItemStack().getAmount() <= 0) throw new IOException("Invalid or duplicate item");
+                        items.add(item);
+                    } while (decoded < end && System.nanoTime() - start < 3000000L);
+                    mainThreadExecutor().execute(this);
+                    return;
+                }
+                if (cursor == items.size()) {
+                    if (assets.isEmpty() || counts.failed != 0) done.complete(counts);
+                    else archiveTask(() -> BackupAssets.install(directory.getParent(),assets)).whenComplete((result,error) -> {
+                        if (error != null) done.completeExceptionally(error);
+                        else {
+                            counts.addedFiles = result.added();
+                            counts.skippedFiles = result.skipped();
+                            done.complete(counts);
+                        }
+                    });
+                    return;
+                }
+                List<CompletableFuture<Void>> writes = new ArrayList<>();
+                int end = Math.min(items.size(), cursor + 16);
+                do {
+                    SerializedItem item = items.set(cursor++, null);
+                    if (getItem(item.getName()) != null || pending.containsKey(item.getName())) {
+                        counts.skipped++;
+                        continue;
+                    }
+                    try {
+                        writes.add(saveItem(item.getName(), item.getItemStack(), item.getCategory()));
+                    } catch (IOException | RuntimeException error) {
+                        counts.failed++;
+                        plugin.getLogger().log(Level.WARNING, "Could not restore " + item.getName(), error);
+                    }
+                } while (cursor < end && System.nanoTime() - start < 3000000L);
+                CompletableFuture.allOf(writes.toArray(new CompletableFuture<?>[0])).whenCompleteAsync((v, error) -> {
+                    for (CompletableFuture<Void> write : writes) {
+                        if (write.isCompletedExceptionally()) counts.failed++;
+                        else counts.restored++;
+                    }
+                    run();
+                }, mainThreadExecutor());
+            } catch (Exception error) { done.completeExceptionally(error); }
+        }
     }
 }

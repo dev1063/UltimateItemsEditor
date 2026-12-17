@@ -46,7 +46,15 @@ public final class TriggerContext {
     private Location location;
     private double damageValue = Double.NaN;
 
+    // Reused per recursion depth. Resolve duplicate equipment effects before rolling chance.
+    final java.util.LinkedHashMap<Rule, Integer> strongest = new java.util.LinkedHashMap<>();
+    final ItemStack[] equipment = new ItemStack[Slots.SLOTS.length];
+    final ItemTagData[] equipmentTags = new ItemTagData[Slots.SLOTS.length];
+
     void reset() {
+        if (!strongest.isEmpty()) strongest.clear();
+        java.util.Arrays.fill(equipment, null);
+        java.util.Arrays.fill(equipmentTags, null);
         engine = null;
         type = null;
         event = null;

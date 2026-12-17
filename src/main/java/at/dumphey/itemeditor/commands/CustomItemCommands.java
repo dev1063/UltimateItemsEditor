@@ -26,8 +26,8 @@ import java.util.logging.Level;
 public class CustomItemCommands {
 
     private static final List<String> SUBCOMMANDS = Arrays.asList("create", "update", "give", "info", "list", "delete",
-            "skill", "reload", "errors");
-    private static final List<String> WITH_ID = Arrays.asList("update", "give", "info", "delete", "skill");
+            "skill", "style", "reload", "errors");
+    private static final List<String> WITH_ID = Arrays.asList("update", "give", "info", "delete", "skill", "style");
     private static final List<String> SKILL_SUB = Arrays.asList("add", "remove", "action", "condition", "delaction",
             "delcond", "set");
 
@@ -74,6 +74,14 @@ public class CustomItemCommands {
                     break;
                 case "give":
                     give(sender, manager, lang, args);
+                    break;
+                case "style":
+                    if (args.length < 5) sender.sendMessage("§e/ie customitem style <id> <"
+                            + String.join("|",CustomItemManager.STYLE_OPTIONS) + "> <valor>");
+                    else {
+                        manager.style(args[2],args[3].toLowerCase(Locale.ROOT),String.join(" ",Arrays.copyOfRange(args,4,args.length)));
+                        sender.sendMessage("§aAspecto actualizado para las próximas entregas de " + args[2]);
+                    }
                     break;
                 case "skill":
                     skill(sender, manager, lang, args);
@@ -344,6 +352,9 @@ public class CustomItemCommands {
         if (args.length == 3 && WITH_ID.contains(sub)) {
             return filter(ids(manager), args[2]);
         }
+        if (args.length == 4 && sub.equals("style")) return filter(CustomItemManager.STYLE_OPTIONS,args[3]);
+        if (args.length == 5 && sub.equals("style") && List.of("unbreakable","glint","hide-attributes").contains(args[3]))
+            return filter(args[3].equals("glint") ? List.of("true","false","reset") : List.of("true","false"),args[4]);
         if (args.length == 4 && (sub.equals("create") || sub.equals("update"))) {
             return filter(Arrays.asList("from"), args[3]);
         }

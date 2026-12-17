@@ -30,6 +30,29 @@ public final class Conditions {
     }
 
     public static void registerDefaults(TriggerEngine engine) {
+        engine.registerCondition("weather", (cfg, pc) -> {
+            String weather = String.valueOf(cfg).toLowerCase(java.util.Locale.ROOT);
+            return switch (weather) {
+                case "clear" -> ctx -> !ctx.player.getWorld().hasStorm();
+                case "rain" -> ctx -> ctx.player.getWorld().hasStorm();
+                case "thunder" -> ctx -> ctx.player.getWorld().isThundering();
+                default -> throw pc.error("weather requires clear, rain or thunder");
+            };
+        });
+        engine.registerCondition("in-water", (cfg, pc) -> {
+            boolean expected = Cfg.bool(cfg,pc);
+            return ctx -> ctx.player.isInWater() == expected;
+        });
+        engine.registerCondition("on-fire", (cfg, pc) -> {
+            boolean expected = Cfg.bool(cfg,pc);
+            return ctx -> (ctx.player.getFireTicks() > 0) == expected;
+        });
+        engine.registerCondition("target-health-below", (cfg, pc) -> {
+            double percent = Cfg.number(cfg,pc);
+            if (!Double.isFinite(percent) || percent <= 0 || percent > 100) throw pc.error("expected a percentage from 1 to 100");
+            return ctx -> ctx.target instanceof org.bukkit.entity.LivingEntity living
+                    && living.getHealth() * 100 < living.getMaxHealth() * percent;
+        });
         engine.registerCondition("world", (cfg, pc) -> {
             final Set<String> worlds = nonEmpty(Cfg.nameSet(cfg), pc);
             return ctx -> worlds.contains(ctx.player.getWorld().getName());

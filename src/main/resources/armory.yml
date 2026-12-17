@@ -1,0 +1,100 @@
+# UltimateItemsEditor 3.1 · /ie armor · /ie per-reload armor-sets
+# Cada pieza tiene un rango. El siguiente cristal debe partir de ese rango.
+# Los atributos del nuevo rango sustituyen a los del anterior.
+# Cada recipe se puede quitar o desactivar con enabled: false. El precio es por pieza.
+tiers:
+  forjado:
+    recipe: {ingredient: AMETHYST_SHARD, count: 16, levels: 5}
+    name: "&bForjado"
+    from: base
+    attributes:
+      armor: 0.5
+      armor_toughness: 0.5
+  bastion:
+    recipe: {ingredient: DIAMOND, count: 4, levels: 10}
+    name: "&6Bastión"
+    from: forjado
+    attributes:
+      armor: 1
+      armor_toughness: 1
+      max_health: 1
+  brisa:
+    recipe: {ingredient: BREEZE_ROD, count: 3, levels: 10}
+    name: "&aBrisa"
+    from: forjado
+    attributes:
+      armor: 0.5
+      movement_speed: 0.004
+      attack_speed: 0.1
+  abisal:
+    recipe: {ingredient: HEART_OF_THE_SEA, count: 1, levels: 20}
+    name: "&5Abisal"
+    from: bastion
+    attributes:
+      armor: 1.5
+      armor_toughness: 1
+      max_health: 2
+  vendaval:
+    recipe: {ingredient: BREEZE_ROD, count: 10, levels: 20}
+    name: "&3Vendaval"
+    from: brisa
+    attributes:
+      armor: 1
+      movement_speed: 0.005
+      attack_speed: 0.2
+
+# Los bonus de 2 y 4 piezas se acumulan. Los avanzados requieren cuatro fragmentos, uno por pieza.
+# triggers de poder: hit, hurt, mine. cooldown y duration se indican en segundos.
+sets:
+  guardian:
+    recipe: {ingredient: NETHERITE_INGOT, count: 2, levels: 16}
+    shard-recipe: {ingredient: ECHO_SHARD, count: 2, levels: 20}
+    name: "&6Guardián de la muralla"
+    description: "Resiste el impacto y recupera salud al recibir daño."
+    material: NETHERITE
+    bonuses:
+      - {pieces: 2, attribute: armor, amount: 2}
+      - {pieces: 4, attribute: knockback_resistance, amount: 0.15}
+      - {pieces: 4, advanced: true, attribute: max_health, amount: 4}
+    powers:
+      - {trigger: hurt, effect: regeneration, duration: 4, level: 1, chance: 25, cooldown: 20}
+      - {trigger: hurt, effect: resistance, duration: 3, level: 1, chance: 40, cooldown: 15, advanced: true}
+  cantera:
+    recipe: {ingredient: DIAMOND, count: 10, levels: 12}
+    shard-recipe: {ingredient: ECHO_SHARD, count: 2, levels: 20}
+    name: "&eCorazón de cantera"
+    description: "Excava más rápido y ve en la oscuridad al minar."
+    material: DIAMOND
+    bonuses:
+      - {pieces: 2, attribute: block_break_speed, amount: 0.15}
+      - {pieces: 4, attribute: mining_efficiency, amount: 2}
+      - {pieces: 4, advanced: true, attribute: block_interaction_range, amount: 1}
+    powers:
+      - {trigger: mine, effect: haste, duration: 8, level: 1, chance: 35, cooldown: 6}
+      - {trigger: mine, effect: night_vision, duration: 30, level: 1, chance: 100, cooldown: 12, advanced: true}
+  tempestad:
+    recipe: {ingredient: DIAMOND, count: 10, levels: 12}
+    shard-recipe: {ingredient: ECHO_SHARD, count: 2, levels: 20}
+    name: "&bTempestad"
+    description: "Gana velocidad y fuerza al golpear a un enemigo."
+    material: DIAMOND
+    bonuses:
+      - {pieces: 2, attribute: movement_speed, amount: 0.008}
+      - {pieces: 4, attribute: attack_speed, amount: 0.25}
+      - {pieces: 4, advanced: true, attribute: attack_damage, amount: 2}
+    powers:
+      - {trigger: hit, effect: speed, duration: 5, level: 1, chance: 30, cooldown: 8}
+      - {trigger: hit, effect: strength, duration: 3, level: 1, chance: 20, cooldown: 15, advanced: true}
+  arrecife:
+    recipe: {ingredient: PRISMARINE_CRYSTALS, count: 24, levels: 8}
+    shard-recipe: {ingredient: ECHO_SHARD, count: 2, levels: 20}
+    name: "&3Centinela del arrecife"
+    description: "Mejora tu movilidad y minería bajo el agua."
+    material: IRON
+    bonuses:
+      - {pieces: 2, attribute: water_movement_efficiency, amount: 0.2}
+      - {pieces: 4, attribute: submerged_mining_speed, amount: 0.6}
+      - {pieces: 4, advanced: true, attribute: oxygen_bonus, amount: 3}
+    powers:
+      - {trigger: mine, effect: night_vision, duration: 20, level: 1, chance: 30, cooldown: 12}
+      - {trigger: hurt, effect: water_breathing, duration: 18, level: 1, chance: 100, cooldown: 10, advanced: true}

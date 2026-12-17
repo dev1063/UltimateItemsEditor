@@ -163,7 +163,7 @@ public final class EditorMenu {
             final List<EditorCategory> list = new ArrayList<>();
             for (EditorCategory c : categories.values()) {
                 final List<Option> o = options.get(c.getId());
-                if (c.getDisabledModule() != null || (o != null && !o.isEmpty())) {
+                if (c.getDisabledModule() == null && o != null && !o.isEmpty()) {
                     list.add(c);
                 }
             }

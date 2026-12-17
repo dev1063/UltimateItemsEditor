@@ -1,6 +1,7 @@
 package at.dumphey.itemeditor.engine;
 
 import org.bukkit.configuration.file.YamlConfiguration;
+import at.dumphey.itemeditor.itemeditor.storage.NativeStack;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.io.BukkitObjectInputStream;
 import org.bukkit.util.io.BukkitObjectOutputStream;
@@ -57,6 +58,8 @@ final class DefinitionFiles {
     }
 
     static String encode(ItemStack item) throws IOException {
+        String nativePayload = NativeStack.encodeDefinition(item);
+        if (nativePayload != null) return nativePayload;
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (BukkitObjectOutputStream out = new BukkitObjectOutputStream(bytes)) {
             out.writeObject(item);
@@ -65,6 +68,7 @@ final class DefinitionFiles {
     }
 
     static ItemStack decode(String data) throws IOException, ClassNotFoundException {
+        if (data.startsWith("U2:")) return NativeStack.decodeDefinition(data);
         try (BukkitObjectInputStream in = new BukkitObjectInputStream(
                 new ByteArrayInputStream(Base64.getDecoder().decode(data.replaceAll("\\s", ""))))) {
             return (ItemStack) in.readObject();

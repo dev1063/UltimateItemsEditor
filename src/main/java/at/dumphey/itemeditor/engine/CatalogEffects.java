@@ -61,9 +61,25 @@ final class CatalogEffects implements Listener {
     private final Map<UUID, Summon> summons = new HashMap<>();
     private final Map<Block, BlockState> magma = new HashMap<>();
     private final Map<Chunk, Integer> tickets = new HashMap<>();
-    private final Map<Block, DropPlan> collections = new HashMap<>();
-    private Map<Material, ItemStack> cooked;
+    private final Map<DropKey, DropPlan> collections = new HashMap<>();
+    private record Smelting(ItemStack plain, ItemStack result) {}
+    private Map<Material, Smelting> cooked;
     private BukkitTask collectionCleanup;
+    private final java.util.ArrayList<DropPlan> ready = new java.util.ArrayList<>();
+    private int maxDrops = 256;
+    private int queuedItems;
+    private long discarded;
+    private boolean loggedDropError;
+
+    void loadLimits() {
+        maxDrops = Math.max(16, Math.min(2048,
+                engine.plugin().getConfig().getInt("enchantment-performance.drops-per-tick", 256)));
+        discarded = 0;
+        loggedDropError = false;
+    }
+
+    int pendingDrops() { return queuedItems; }
+    long discarded() { return discarded; }
     private boolean listening;
     private long generation;
 
@@ -84,6 +100,9 @@ final class CatalogEffects implements Listener {
                 } else if (ctx.event instanceof EntityDeathEvent) {
                     final EntityDeathEvent event = (EntityDeathEvent) ctx.event;
                     event.setDroppedExp(scaleExperience(event.getDroppedExp(), factor));
+                } else if (ctx.event instanceof org.bukkit.event.player.PlayerFishEvent) {
+                    org.bukkit.event.player.PlayerFishEvent event = (org.bukkit.event.player.PlayerFishEvent) ctx.event;
+                    event.setExpToDrop(scaleExperience(event.getExpToDrop(), factor));
                 }
             };
         });
@@ -120,61 +139,113 @@ final class CatalogEffects implements Listener {
         if (!(ctx.event instanceof BlockBreakEvent)) return;
         listen();
         final BlockBreakEvent event = (BlockBreakEvent) ctx.event;
-        final DropPlan plan = collections.compute(ctx.block, (block, current) ->
-                current != null && current.original == event ? current : new DropPlan(event));
-        if (cook) plan.cook = true;
+        DropKey key = DropKey.of(event.getBlock(), event.getPlayer());
+        DropPlan plan = collections.get(key);
+        if (plan == null || plan.original != event) {
+            if (collections.size() + ready.size() >= maxDrops) {
+                discarded++;
+                return;
+            }
+            plan = new DropPlan(event);
+            collections.put(key, plan);
+        }
+        if (cook) plan.cook = ctx.item == null || !ctx.item.containsEnchantment(org.bukkit.enchantments.Enchantment.SILK_TOUCH);
         else plan.collect = true;
-        if (collectionCleanup == null) {
-            collectionCleanup = later(1, () -> {
-                collections.clear();
-                collectionCleanup = null;
-            });
+        if (collectionCleanup == null) collectionCleanup = later(1, this::flushDrops);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockDrops(BlockDropItemEvent event) {
+        if (collections.isEmpty()) return;
+        DropPlan plan = collections.remove(DropKey.of(event.getBlock(), event.getPlayer()));
+        if (plan == null || (!plan.collect && !plan.cook) || event.getItems().isEmpty()) return;
+        if (event.getItems().size() > maxDrops - queuedItems) {
+            discarded++;
+            return; // Leave every vanilla drop intact when the budget is exhausted.
+        }
+        plan.drops = event;
+        // The server may reuse its mutable event list once the entities have been spawned.
+        plan.entities = event.getItems().toArray(Item[]::new);
+        queuedItems += plan.entities.length;
+        ready.add(plan);
+    }
+
+    // One callback for the entire batch. Wait for final cancellation and vanilla spawning.
+    private void flushDrops() {
+        collectionCleanup = null;
+        collections.clear();
+        queuedItems = 0;
+        if (ready.isEmpty()) return;
+        DropPlan[] batch = ready.toArray(DropPlan[]::new);
+        ready.clear();
+        long epoch = generation;
+        for (DropPlan plan : batch) {
+            if (generation != epoch) return;
+            try {
+                deliver(plan);
+            } catch (RuntimeException ex) {
+                discarded++;
+                if (!loggedDropError) {
+                    loggedDropError = true;
+                    engine.plugin().getLogger().log(java.util.logging.Level.WARNING, "No se pudo procesar un drop", ex);
+                }
+            }
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onBlockDrops(BlockDropItemEvent event) {
-        if (collections.isEmpty()) return;
-        final DropPlan plan = collections.remove(event.getBlock());
-        if (plan == null || plan.original.isCancelled() || event.isCancelled()
-                || plan.original.getPlayer() != event.getPlayer()) return;
+    private void deliver(DropPlan plan) {
+        BlockDropItemEvent event = plan.drops;
+        if (plan.original.isCancelled() || !plan.original.isDropItems() || event.isCancelled()) return;
         if (plan.cook && cooked == null) loadRecipes();
-        final Iterator<Item> iterator = event.getItems().iterator();
-        while (iterator.hasNext()) {
-            final Item drop = iterator.next();
+        Player player = event.getPlayer();
+        for (Item drop : plan.entities) {
+            if (!drop.isValid() || drop.isDead()) continue;
+            UUID owner = drop.getOwner();
+            if (owner != null && !player.getUniqueId().equals(owner)) continue;
             ItemStack stack = drop.getItemStack();
-            final ItemStack result = plan.cook && !stack.hasItemMeta() ? cooked.get(stack.getType()) : null;
+            Smelting recipe = plan.cook ? cooked.get(stack.getType()) : null;
+            // Some implementations expose an empty ItemMeta even for plain drops.
+            ItemStack result = recipe != null && stack.isSimilar(recipe.plain()) ? recipe.result() : null;
             if (result != null && stack.getAmount() * (long) result.getAmount() <= result.getMaxStackSize()) {
-                final int count = stack.getAmount() * result.getAmount();
+                int count = stack.getAmount() * result.getAmount();
                 stack = result.clone();
                 stack.setAmount(count);
                 drop.setItemStack(stack);
             }
-            if (plan.collect) {
-                final Map<Integer, ItemStack> rest = event.getPlayer().getInventory().addItem(stack.clone());
-                if (rest.isEmpty()) iterator.remove();
-                else drop.setItemStack(rest.values().iterator().next());
-            }
+            if (!plan.collect || !player.isOnline() || player.isDead() || player.getWorld() != drop.getWorld()) continue;
+            Map<Integer, ItemStack> rest = player.getInventory().addItem(stack.clone());
+            if (rest.isEmpty()) drop.remove();
+            else drop.setItemStack(rest.get(0));
+        }
+    }
+
+    private record DropKey(UUID world, int x, int y, int z, UUID player) {
+        static DropKey of(Block block, Player player) {
+            return new DropKey(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ(), player.getUniqueId());
         }
     }
 
     private void loadRecipes() {
-        cooked = new EnumMap<>(Material.class);
+        Map<Material, Smelting> recipesByInput = new EnumMap<>(Material.class);
         final Iterator<Recipe> recipes = Bukkit.recipeIterator();
         while (recipes.hasNext()) {
             final Recipe recipe = recipes.next();
             if (!(recipe instanceof FurnaceRecipe)) continue;
             final FurnaceRecipe furnace = (FurnaceRecipe) recipe;
-            if (furnace.getInputChoice() instanceof org.bukkit.inventory.RecipeChoice.MaterialChoice) {
-                final org.bukkit.inventory.RecipeChoice.MaterialChoice choice =
-                        (org.bukkit.inventory.RecipeChoice.MaterialChoice) furnace.getInputChoice();
-                for (Material input : choice.getChoices()) cooked.putIfAbsent(input, furnace.getResult());
+            if (furnace.getInputChoice() instanceof org.bukkit.inventory.RecipeChoice.MaterialChoice choice) {
+                for (Material input : choice.getChoices()) {
+                    if (input.isItem() && !input.isAir())
+                        recipesByInput.putIfAbsent(input, new Smelting(new ItemStack(input), furnace.getResult()));
+                }
             }
         }
+        cooked = recipesByInput;
     }
 
     private static final class DropPlan {
         final BlockBreakEvent original;
+        BlockDropItemEvent drops;
+        Item[] entities;
         boolean cook;
         boolean collect;
 
@@ -237,7 +308,7 @@ final class CatalogEffects implements Listener {
 
     private void markProjectile(TriggerContext ctx) {
         final Projectile shot = projectile(ctx);
-        if (!(shot instanceof Arrow)) return;
+        if (!(shot instanceof AbstractArrow)) return;
         listen();
         shot.getPersistentDataContainer().set(warp, PersistentDataType.LONG, System.currentTimeMillis() + 15_000);
     }
@@ -460,6 +531,8 @@ final class CatalogEffects implements Listener {
             collectionCleanup = null;
         }
         collections.clear();
+        ready.clear();
+        queuedItems = 0;
         cooked = null;
         if (listening) {
             HandlerList.unregisterAll(this);

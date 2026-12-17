@@ -27,9 +27,11 @@ public final class ItemTags {
     private static final int CACHE_ENTRIES = 512;
     private static final int CACHE_TAG_LENGTH = 2048;
 
-    private final NamespacedKey keyItem;
+    private final NamespacedKey keyItem, slots;
     private final NamespacedKey keyEnchants;
     // Keyed by the serialized tag, so edits and equipment swaps never reuse stale enchantments.
+    public void clearCache() { synchronized (parsed) { parsed.clear(); } }
+
     private final Map<String, ItemTagData> parsed = new LinkedHashMap<String, ItemTagData>(64, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, ItemTagData> eldest) {
@@ -38,6 +40,7 @@ public final class ItemTags {
     };
 
     public ItemTags(Plugin plugin) {
+        this.slots = new NamespacedKey(plugin, "rune_slots");
         this.keyItem = new NamespacedKey(plugin, "item_id");
         this.keyEnchants = new NamespacedKey(plugin, "custom_enchants");
     }
@@ -64,7 +67,16 @@ public final class ItemTags {
             return id == null ? NONE : new ItemTagData(id, Collections.emptyMap());
         }
         final ItemTagData decoded = decodedEnchants(enchants);
-        return id == null ? decoded : new ItemTagData(id, decoded.getEnchants());
+        int extra = pdc.getOrDefault(slots, PersistentDataType.INTEGER, 0);
+        return id == null && extra == 0 ? decoded : new ItemTagData(id, decoded.getEnchants(), extra);
+    }
+
+    void setExtraSlots(ItemMeta meta, int count) {
+        meta.getPersistentDataContainer().set(slots, PersistentDataType.INTEGER, count);
+    }
+
+    int extraSlots(ItemMeta meta) {
+        return meta.getPersistentDataContainer().getOrDefault(slots, PersistentDataType.INTEGER, 0);
     }
 
     public void setItemId(ItemMeta meta, String id) {

@@ -17,7 +17,6 @@ import java.util.UUID;
 
 final class CatalogMining {
     private static final int MAX_JOBS = 64;
-    private static final int BLOCKS_PER_TICK = 24;
     private static final int MAX_TUNNEL_LEVEL = 4;
     private static final int[][] FACES = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
 
@@ -26,6 +25,21 @@ final class CatalogMining {
     private final Set<UUID> pending = new HashSet<>();
     private BukkitTask worker;
     private boolean breaking;
+
+    private int blocksPerTick = 24;
+    private long timeBudgetNanos = 2_000_000L;
+    private long discarded;
+
+    void loadLimits() {
+        var config = engine.plugin().getConfig();
+        blocksPerTick = Math.max(1, Math.min(96, config.getInt("enchantment-performance.mining-per-tick", 24)));
+        timeBudgetNanos = Math.max(250, Math.min(10000,
+                config.getInt("enchantment-performance.mining-micros", 2000))) * 1000L;
+        discarded = 0;
+    }
+
+    int pendingJobs() { return jobs.size(); }
+    long discarded() { return discarded; }
 
     CatalogMining(TriggerEngine engine) {
         this.engine = engine;
@@ -41,15 +55,18 @@ final class CatalogMining {
     }
 
     private void queue(TriggerContext ctx, Mode mode) {
-        if (breaking || jobs.size() >= MAX_JOBS || !(ctx.event instanceof BlockBreakEvent)
+        if (breaking || !(ctx.event instanceof BlockBreakEvent)
                 || ctx.player.getGameMode() != GameMode.SURVIVAL || ctx.player.isSneaking() || ctx.item == null) {
             return;
         }
         final Material root = ctx.block.getType();
-        if (!mode.accepts(root) || !pending.add(ctx.player.getUniqueId())) {
+        if (!mode.accepts(root) || pending.contains(ctx.player.getUniqueId())) return;
+        if (jobs.size() >= MAX_JOBS) {
+            discarded++;
             return;
         }
         jobs.add(new Job(ctx, mode));
+        pending.add(ctx.player.getUniqueId());
         if (worker == null) {
             worker = engine.plugin().getServer().getScheduler().runTaskTimer(engine.plugin(), this::tick, 1, 1);
         }
@@ -57,8 +74,9 @@ final class CatalogMining {
 
     private void tick() {
         final BukkitTask running = worker;
-        int remaining = BLOCKS_PER_TICK;
-        while (remaining-- > 0 && !jobs.isEmpty()) {
+        final long start = System.nanoTime();
+        for (int step = 0; step < blocksPerTick && !jobs.isEmpty(); step++) {
+            if (step > 0 && System.nanoTime() - start >= timeBudgetNanos) break;
             final Job job = jobs.remove();
             try {
                 final boolean more = job.step();
@@ -94,22 +112,12 @@ final class CatalogMining {
 
         boolean accepts(Material material) {
             if (this == TUNNEL) {
-                return TunnelMaterials.ALLOWED.contains(material);
+                return !material.isAir() && material.isBlock() && material.getHardness() >= 0;
             }
             final String name = material.name();
             return this == VEIN ? name.endsWith("_ORE") || material == Material.ANCIENT_DEBRIS
                     : name.endsWith("_LOG") || name.endsWith("_STEM") && !name.equals("MUSHROOM_STEM");
         }
-    }
-
-    private static final class TunnelMaterials {
-        // A geological allowlist keeps containers, machines and decorations out of area digging.
-        static final Set<Material> ALLOWED = java.util.EnumSet.of(Material.STONE, Material.COBBLESTONE,
-                Material.DEEPSLATE, Material.COBBLED_DEEPSLATE, Material.TUFF, Material.CALCITE, Material.GRANITE,
-                Material.DIORITE, Material.ANDESITE, Material.NETHERRACK, Material.BLACKSTONE, Material.BASALT,
-                Material.SMOOTH_BASALT, Material.END_STONE, Material.DIRT, Material.GRASS_BLOCK, Material.COARSE_DIRT,
-                Material.ROOTED_DIRT, Material.PODZOL, Material.SAND, Material.RED_SAND, Material.GRAVEL,
-                Material.CLAY, Material.SOUL_SAND, Material.SOUL_SOIL, Material.MUD, Material.MYCELIUM);
     }
 
     private final class Job {
@@ -118,6 +126,8 @@ final class CatalogMining {
         BlockBreakEvent original;
         final Material material;
         final Material tool;
+        final String enchant;
+        final int level;
         final Material alternateOre;
         final int slot;
         final int x, y, z;
@@ -136,6 +146,8 @@ final class CatalogMining {
             this.original = (BlockBreakEvent) ctx.event;
             this.material = ctx.block.getType();
             this.tool = ctx.item.getType();
+            this.enchant = ctx.rule == null ? null : ctx.rule.getEnchantId();
+            this.level = ctx.level;
             final String name = material.name();
             this.alternateOre = mode == Mode.VEIN ? Material.getMaterial(name.startsWith("DEEPSLATE_")
                     ? name.substring("DEEPSLATE_".length()) : "DEEPSLATE_" + name) : null;
@@ -158,7 +170,7 @@ final class CatalogMining {
         }
 
         boolean step() {
-            if (!player.isOnline() || player.getGameMode() != GameMode.SURVIVAL || player.getWorld() != world
+            if (!player.isOnline() || player.isDead() || player.getGameMode() != GameMode.SURVIVAL || player.getWorld() != world
                     || player.getInventory().getHeldItemSlot() != slot
                     || player.getInventory().getItemInMainHand().getType() != tool) {
                 return false;
@@ -207,8 +219,18 @@ final class CatalogMining {
             if (mode == Mode.TUNNEL ? !mode.accepts(type) : type != material && type != alternateOre) {
                 return false;
             }
-            if (!candidate.isPreferredTool(player.getInventory().getItemInMainHand())) {
+            if (candidate.isLiquid() || !candidate.isPreferredTool(player.getInventory().getItemInMainHand())
+                    || (mode == Mode.TUNNEL && candidate.getState() instanceof org.bukkit.block.TileState)) {
                 return false;
+            }
+            // The player can swap to another pickaxe of the same material between ticks.
+            if (enchant != null) {
+                ItemTagData current = engine.tags().read(player.getInventory().getItemInMainHand());
+                if (current == null || current.level(enchant) != level) {
+                    candidates.clear();
+                    position = width * width;
+                    return false;
+                }
             }
             breaking = true;
             try {

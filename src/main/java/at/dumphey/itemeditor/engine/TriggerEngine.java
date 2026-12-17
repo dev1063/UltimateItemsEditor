@@ -81,12 +81,13 @@ public final class TriggerEngine {
     private final Map<String, Rule> rules = new LinkedHashMap<>();
     private final List<String> errors = new ArrayList<>();
     private final TriggerContext[] pool = new TriggerContext[MAX_DEPTH];
-    private final ConsumableManager consumables;
-    private final CustomItemManager customItems;
+    private ConsumableManager consumables;
+    private CustomItemManager customItems;
     private final MythicMobLookup mythicMobs;
     private final List<Runnable> confirmedHits = new ArrayList<>();
     private BukkitTask confirmedHitTask;
     private long hitGeneration;
+    private long consumableGeneration;
 
     private Bucket[] buckets = new Bucket[TriggerType.values().length];
     private BukkitTask periodicTask;
@@ -108,9 +109,9 @@ public final class TriggerEngine {
     private long rulesFired;
     private long ruleErrors;
 
-    private final boolean customCommands;
-    private final boolean customEnchantments;
-    private final EnchantCatalog enchantCatalog;
+    private boolean customCommands;
+    private boolean customEnchantments;
+    private EnchantCatalog enchantCatalog;
 
     public TriggerEngine(JavaPlugin plugin) {
         this(plugin, true, true);
@@ -122,17 +123,70 @@ public final class TriggerEngine {
 
     public TriggerEngine(JavaPlugin plugin, boolean customCommands, boolean customEnchantments, boolean consumablesEnabled) {
         this.plugin = plugin;
-        this.customCommands = customCommands;
-        this.customEnchantments = customEnchantments;
         this.tags = new ItemTags(plugin);
-        this.consumables = consumablesEnabled ? new ConsumableManager(this) : null;
-        this.customItems = customCommands ? new CustomItemManager(this) : null;
         this.mythicMobs = new MythicMobLookup(plugin);
         Conditions.registerDefaults(this);
         Actions.registerDefaults(this);
-        this.enchantCatalog = customEnchantments ? new EnchantCatalog(this) : null;
+        configure(customCommands, customEnchantments, consumablesEnabled,
+                customCommands && (!(plugin instanceof at.dumphey.itemeditor.UltimateItemsEditor)
+                || ((at.dumphey.itemeditor.UltimateItemsEditor) plugin).modules().active("custom-items")));
         for (TriggerSource source : TriggerSources.defaults()) {
             sources.put(source.type(), source);
+        }
+    }
+
+    /** Reconfigure stopped managers while preserving extension factories and cooldowns. */
+    public void configure(boolean commands, boolean enchantments, boolean consumablesEnabled, boolean itemsEnabled) {
+        this.customCommands = commands;
+        this.customEnchantments = enchantments;
+        this.consumables = consumablesEnabled ? new ConsumableManager(this) : null;
+        this.customItems = itemsEnabled ? new CustomItemManager(this) : null;
+        this.enchantCatalog = enchantments ? new EnchantCatalog(this) : null;
+        this.enabled = commands || enchantments;
+    }
+
+    /** Rebuilds one source without restarting the other managers or clearing their cooldowns. */
+    public String reloadPart(String id) {
+        switch (id) {
+            case "consumables":
+                if (consumables == null) return null;
+                consumableGeneration++;
+                consumables.load();
+                return consumables.all().size() + " · avisos: " + consumables.getErrors().size();
+            case "custom-items":
+                if (customItems == null) return null;
+                removeRules(rule -> rule.getSource().startsWith("customitems/"));
+                customItems.load();
+                return customItems.getErrors().size() + " avisos";
+            case "custom-enchantments":
+                if (enchantCatalog == null) return null;
+                enchantCatalog.validateReload();
+                errors.removeIf(error -> error.startsWith("custom-enchantments.yml"));
+                removeRules(Rule::isCatalog);
+                enchantCatalog.stop();
+                addRules(enchantCatalog.load());
+                enchantCatalog.startAcquisition();
+                return enchantCatalog.entries().size() + " encantamientos · avisos: "
+                        + errors.stream().filter(error -> error.startsWith("custom-enchantments.yml")).count();
+            case "rule-files":
+                if (!enabled || !readsRuleFiles()) return null;
+                errors.removeIf(error -> error.startsWith("rules/"));
+                removeRules(rule -> rule.getSource().startsWith("rules/"));
+                addRules(readRuleFiles());
+                return rules.values().stream().filter(rule -> rule.getSource().startsWith("rules/")).count()
+                        + " reglas · avisos: " + errors.stream().filter(error -> error.startsWith("rules/")).count();
+            case "mythicmobs":
+                mythicMobs.stop();
+                if (enabled) mythicMobs.load();
+                return mythicMobs.isAvailable() ? "conectado" : null;
+            case "triggers":
+                if (!enabled) return null;
+                loadPerformance();
+                stopPeriodic();
+                syncListeners();
+                return listeners.size() + " listeners";
+            default:
+                throw new IllegalArgumentException(id);
         }
     }
 
@@ -230,42 +284,21 @@ public final class TriggerEngine {
     /** Reads the settings and rules/ and (un)registers listeners. Safe to call again to reload. */
     public void load() {
         shutdown();
-        enabled = plugin.getConfig().getBoolean("triggers.enabled", true);
-        maxRuleErrors = Math.max(1, plugin.getConfig().getInt("triggers.max-rule-errors", 5));
-        periodicBaseTicks = Math.max(1, plugin.getConfig().getInt("triggers.periodic-base-ticks", 20));
-        periodicSlices = Math.max(1, Math.min(periodicBaseTicks,
-                Math.min(20, plugin.getConfig().getInt("enchantment-performance.periodic-spread-ticks", 8))));
-        if (enabled && (customCommands || customEnchantments)) mythicMobs.load();
+        enabled = customCommands || customEnchantments;
+        loadPerformance();
+        if (enabled) mythicMobs.load();
         if (consumables != null) {
             consumables.load();
         }
         final List<Rule> catalogRules = enchantCatalog == null ? Collections.emptyList() : enchantCatalog.load();
-        if (!enabled) {
-            plugin.getLogger().info("Triggers are disabled in config.yml (triggers.enabled).");
-            if (customCommands) {
-                customItems.load();
-            }
-            return;
-        }
-
-        if (!customCommands && !customEnchantments) return; // Consumables run on their own interaction listener.
-        final File folder = new File(plugin.getDataFolder(), "rules");
-        if (!folder.exists()) {
-            try {
-                plugin.saveResource("rules/examples.yml", false);
-            } catch (IllegalArgumentException e) {
-                folder.mkdirs();
-            }
-        }
-        final RuleLoader loader = new RuleLoader(this);
+        if (!enabled) return; // Consumables have an independent interaction listener.
         final List<Rule> loaded = new ArrayList<>(catalogRules);
-        loaded.addAll(loader.loadAll(folder));
-        disabledInFiles = loader.disabledCount();
+        if (readsRuleFiles()) loaded.addAll(readRuleFiles());
         addRules(loaded);
         if (enchantCatalog != null) {
             enchantCatalog.startAcquisition();
         }
-        if (customCommands) {
+        if (customItems != null) {
             customItems.load();
         }
 
@@ -274,6 +307,33 @@ public final class TriggerEngine {
         for (int i = 0; i < Math.min(errors.size(), 10); i++) {
             plugin.getLogger().warning("Rule error: " + errors.get(i));
         }
+    }
+
+    private void loadPerformance() {
+        maxRuleErrors = Math.max(1, plugin.getConfig().getInt("triggers.max-rule-errors", 5));
+        periodicBaseTicks = Math.max(1, plugin.getConfig().getInt("triggers.periodic-base-ticks", 20));
+        periodicSlices = Math.max(1, Math.min(periodicBaseTicks,
+                Math.min(20, plugin.getConfig().getInt("enchantment-performance.periodic-spread-ticks", 8))));
+    }
+
+    private boolean readsRuleFiles() {
+        return plugin instanceof at.dumphey.itemeditor.UltimateItemsEditor editor
+                ? editor.modules().ruleFiles() : plugin.getConfig().getBoolean("modules.rule-files", true);
+    }
+
+    private List<Rule> readRuleFiles() {
+        File folder = new File(plugin.getDataFolder(), "rules");
+        if (!folder.exists()) {
+            try {
+                plugin.saveResource("rules/examples.yml", false);
+            } catch (IllegalArgumentException ex) {
+                folder.mkdirs();
+            }
+        }
+        RuleLoader loader = new RuleLoader(this);
+        List<Rule> result = loader.loadAll(folder);
+        disabledInFiles = loader.disabledCount();
+        return result;
     }
 
     /** Unregisters every listener and task and forgets the rules. Cooldowns are kept. */
@@ -285,13 +345,14 @@ public final class TriggerEngine {
         }
         confirmedHits.clear();
         hitGeneration++;
+        consumableGeneration++;
         if (enchantCatalog != null) {
             enchantCatalog.stop();
         }
         if (consumables != null) {
             consumables.shutdown();
         }
-        if (customCommands) {
+        if (customItems != null) {
             customItems.shutdown();
         }
         for (Listener listener : listeners.values()) {
@@ -469,7 +530,20 @@ public final class TriggerEngine {
             ctx.item = item;
             ctx.slot = Slots.SLOTS[i];
             ctx.setTag(tag);
+            ctx.equipment[i] = item;
+            ctx.equipmentTags[i] = tag;
             runTagged(bucket, tag, ctx, bit);
+        }
+        for (var winner : ctx.strongest.entrySet()) {
+            int index = winner.getValue();
+            Rule rule = winner.getKey();
+            ItemTagData tag = ctx.equipmentTags[index];
+            ctx.slot = Slots.SLOTS[index];
+            ctx.item = ctx.equipment[index];
+            ctx.setTag(tag);
+            ctx.itemId = tag.getItemId();
+            ctx.level = tag.level(rule.getEnchantId());
+            run(rule, ctx);
         }
     }
 
@@ -496,9 +570,13 @@ public final class TriggerEngine {
                 ctx.level = e.getValue();
                 for (int i = 0; i < list.size(); i++) {
                     final Rule rule = list.get(i);
-                    if ((rule.getSlotMask() & slotBit) != 0 && materialAllowed(rule, ctx)) {
-                        run(rule, ctx);
-                    }
+                    if ((rule.getSlotMask() & slotBit) == 0 || !materialAllowed(rule, ctx)) continue;
+                    if (rule.isCatalog() && !ctx.type.isSubjectBased() && ctx.type != TriggerType.DEATH) {
+                        if (!rule.acceptsLevel(ctx.level)) continue;
+                        Integer old = ctx.strongest.get(rule);
+                        if (old == null || ctx.equipmentTags[old].level(e.getKey()) < ctx.level)
+                            ctx.strongest.put(rule, Integer.numberOfTrailingZeros(slotBit));
+                    } else run(rule, ctx);
                 }
             }
             ctx.level = 0;
@@ -519,8 +597,9 @@ public final class TriggerEngine {
         if (rule.isIgnoreCancelled() && ctx.isCancelled()) {
             return; // another plugin (protection, anti-cheat...) already said no
         }
+        String cooldownKey = rule.cooldownKey();
         if (rule.isCatalog() && rule.getCooldownMs() > 0 && rule.cooldownMessage() == null
-                && !cooldowns.isReady(ctx.player.getUniqueId(), rule.getId())) {
+                && !cooldowns.isReady(ctx.player.getUniqueId(), cooldownKey)) {
             return;
         }
         ctx.rule = rule;
@@ -531,10 +610,10 @@ public final class TriggerEngine {
                 return;
             }
             if (rule.getCooldownMs() > 0
-                    && !cooldowns.tryUse(ctx.player.getUniqueId(), rule.getId(), rule.getCooldownMs())) {
+                    && !cooldowns.tryUse(ctx.player.getUniqueId(), cooldownKey, rule.getCooldownMs())) {
                 // checked after the conditions, so a rule that did not apply never burns its cooldown
                 if (rule.cooldownMessage() != null) {
-                    ctx.cooldownLeftMs = cooldowns.remaining(ctx.player.getUniqueId(), rule.getId());
+                    ctx.cooldownLeftMs = cooldowns.remaining(ctx.player.getUniqueId(), cooldownKey);
                     ctx.player.sendMessage(rule.cooldownMessage().render(ctx));
                 }
                 return;
@@ -588,6 +667,7 @@ public final class TriggerEngine {
         final double before = target.getHealth();
         final Rule rule = ctx.rule;
         confirmedHits.add(() -> {
+            if (rule != null && rules.get(rule.getId()) != rule) return;
             if (event.isCancelled() || !player.isOnline() || player.isDead()
                     || player.getWorld() != target.getWorld()) return;
             final double damage = Math.min(before, event.getFinalDamage());
@@ -615,8 +695,12 @@ public final class TriggerEngine {
 
     /** Runs actions later with a snapshot of the context (used by the delay action). */
     void runLater(int ticks, TriggerContext snapshot, RuleAction action) {
+        final long generation = hitGeneration;
+        final long rewardGeneration = consumableGeneration;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (snapshot.player == null || !snapshot.player.isOnline()) {
+            if (generation != hitGeneration || snapshot.player == null || !snapshot.player.isOnline()
+                    || (snapshot.rule == null ? rewardGeneration != consumableGeneration
+                        : rules.get(snapshot.rule.getId()) != snapshot.rule)) {
                 return;
             }
             try {

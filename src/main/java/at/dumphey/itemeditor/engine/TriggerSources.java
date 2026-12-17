@@ -104,6 +104,22 @@ final class TriggerSources {
             }
         });
 
+        list.add(new Source<PlayerFishEvent>(TriggerType.FISH_CATCH, PlayerFishEvent.class, EventPriority.HIGH) {
+            @Override
+            boolean fillTyped(PlayerFishEvent e, TriggerContext c) {
+                if (e.getState() != PlayerFishEvent.State.CAUGHT_FISH || e.getCaught() == null) return false;
+                c.player = e.getPlayer();
+                c.target = e.getCaught();
+                c.item = c.player.getInventory().getItemInMainHand();
+                c.slot = EquipmentSlot.HAND;
+                if (c.item.getType() != Material.FISHING_ROD) {
+                    c.item = c.player.getInventory().getItemInOffHand();
+                    c.slot = EquipmentSlot.OFF_HAND;
+                }
+                return c.item.getType() == Material.FISHING_ROD;
+            }
+        });
+
         list.add(new Source<PlayerItemDamageEvent>(TriggerType.ITEM_WEAR, PlayerItemDamageEvent.class, EventPriority.HIGH) {
             @Override
             boolean fillTyped(PlayerItemDamageEvent e, TriggerContext c) {

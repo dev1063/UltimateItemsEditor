@@ -1,6 +1,7 @@
 package at.dumphey.itemeditor.itemeditor.modules.components;
 
 import at.dumphey.itemeditor.UltimateItemsEditor;
+import at.dumphey.itemeditor.compatibility.ConsumableComponentBridge;
 import at.dumphey.itemeditor.itemeditor.ItemEditor;
 import at.dumphey.itemeditor.itemeditor.modules.home.HomeUiScreen;
 import at.dumphey.itemeditor.ui.items.ActionUiItem;
@@ -41,12 +42,16 @@ public final class ItemComponentsUiScreen extends UiScreen {
                         final float saturation = Float.parseFloat(parts[1]);
                         if (nutrition < 0 || nutrition > 20 || !Float.isFinite(saturation)
                                 || saturation < 0 || saturation > 20) throw new IllegalArgumentException();
-                        editMeta(next -> {
+                        modifyItem(item -> {
+                            final ItemStack edited = item.clone();
+                            final ItemMeta next = edited.getItemMeta();
                             final FoodComponent food = next.getFood();
                             food.setNutrition(nutrition);
                             food.setSaturation(saturation);
                             next.setFood(food);
-                            if (!next.hasConsumable()) next.setConsumable(next.getConsumable());
+                            edited.setItemMeta(next);
+                            ConsumableComponentBridge.ensureConsumable(edited);
+                            return edited;
                         });
                     }));
             button(12, Material.IRON_PICKAXE, "Herramienta", "Velocidad base y desgaste por bloque", () -> promptValue(
@@ -80,7 +85,20 @@ public final class ItemComponentsUiScreen extends UiScreen {
                     () -> promptValue("Escribe el ID numérico del modelo, o none.", value -> {
                         final String text = value.trim();
                         final Integer model = "none".equalsIgnoreCase(text) ? null : Integer.valueOf(text);
-                        editMeta(next -> next.setCustomModelData(model));
+                        editMeta(next -> {
+                            final var data = next.getCustomModelDataComponent();
+                            if (model == null) data.setFloats(java.util.List.of());
+                            else {
+                                var floats = new java.util.ArrayList<>(data.getFloats());
+                                if (floats.isEmpty()) floats.add(model.floatValue());
+                                else floats.set(0, model.floatValue());
+                                data.setFloats(floats);
+                            }
+                            if (data.getFloats().isEmpty() && data.getStrings().isEmpty()
+                                    && data.getFlags().isEmpty() && data.getColors().isEmpty())
+                                next.setCustomModelDataComponent(null);
+                            else next.setCustomModelDataComponent(data);
+                        });
                     }));
             if (meta instanceof Damageable && stack.getType().getMaxDurability() > 0) {
                 button(20, Material.ANVIL, "Durabilidad máxima", "Componente de desgaste",

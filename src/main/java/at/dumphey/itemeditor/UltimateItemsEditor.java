@@ -25,6 +25,9 @@ public final class UltimateItemsEditor extends JavaPlugin {
 
     private static UltimateItemsEditor instance;
     private PluginModules modules;
+    private at.dumphey.itemeditor.textures.TextureModule textures;
+
+    public at.dumphey.itemeditor.textures.TextureModule textures() { return textures; }
     private ArmorSets armorSets;
     private FileConfiguration categoriesConfig;
     private SavedItemCategories savedItemCategories;
@@ -48,12 +51,24 @@ public final class UltimateItemsEditor extends JavaPlugin {
         warnIfLegacyPluginIsPresent();
 
         saveDefaultConfig();
+        try {
+            java.nio.file.Path backup = ModuleConfig.migrate(moduleFile());
+            if (backup != null) getLogger().info("Configuración migrada. Copia: " + backup);
+            reloadConfig();
+        } catch (IOException | org.bukkit.configuration.InvalidConfigurationException failure) {
+            getLogger().log(Level.SEVERE, "Revisa config.yml. No se ha iniciado el plugin: " + failure.getMessage(), failure);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        for (String key : getConfig().getConfigurationSection("modules").getKeys(true)) {
+            if (!key.equals("editors") && !ModuleConfig.KEYS.contains(key))
+                getLogger().warning("Opción desconocida en config.yml: modules." + key);
+        }
         modules = new PluginModules(getConfig(), VersionUtils.hasModernItemApi());
 
         final ItemEditor editor = ItemEditor.INSTANCE;
         editor.getStyleService().load();
-        if (modules.vanilla() && VersionUtils.hasModernItemApi()
-                && getConfig().getBoolean("vanilla-armor-sets.enabled", false)) {
+        if (modules.active("armor-sets")) {
             armorSets = new ArmorSets(this);
             armorSets.start();
         }
@@ -66,13 +81,23 @@ public final class UltimateItemsEditor extends JavaPlugin {
                     editor.getTriggerEngine().consumables()::createRewardItem, this, ServicePriority.Normal);
         }
 
+        if (modules.active("textures")) {
+            textures = new at.dumphey.itemeditor.textures.TextureModule(this);
+            textures.start();
+            textures.reload((ok, detail) -> { if (!ok) getLogger().warning(detail); });
+        }
+        getCommand("uiepack").setExecutor((sender, command, label, args) -> {
+            if (textures == null) sender.sendMessage("Las texturas están desactivadas.");
+            else textures.command(sender, args.length == 0 ? new String[]{"textures", "pack"}
+                    : new String[]{"textures", args[0]}, false);
+            return true;
+        });
         registerCommands();
         getServer().getPluginManager().registerEvents(new InventoryClickListener(), this);
-        if (modules.itemEditor()) {
-            getServer().getPluginManager().registerEvents(new PlayerChatListener(), this);
-        }
+        // A dormant prompt listener is cheap and makes enabling an editor at runtime safe.
+        getServer().getPluginManager().registerEvents(new PlayerChatListener(), this);
         getServer().getPluginManager().registerEvents(new PlayerQuitListener(), this);
-        editor.getItemStorage().reload();
+        if (modules.savedItems()) editor.getItemStorage().reload();
 
         if (modules.vanilla() && isPlaceholderApiEnabled()) {
             getLogger().info("Enabled PlaceholderAPI support.");
@@ -92,12 +117,16 @@ public final class UltimateItemsEditor extends JavaPlugin {
         return armorSets;
     }
 
+    public java.nio.file.Path moduleFile() {
+        return getDataFolder().toPath().resolve("config.yml");
+    }
+
     public PluginModules modules() {
         return modules;
     }
 
     public boolean isPlaceholderApiEnabled() {
-        return getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
+        return modules.placeholder() && getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
     }
 
     @Override
@@ -105,6 +134,7 @@ public final class UltimateItemsEditor extends JavaPlugin {
         if (modules == null) {
             return;
         }
+        if (textures != null) textures.stop();
         if (armorSets != null) {
             armorSets.stop();
             armorSets = null;
@@ -115,6 +145,170 @@ public final class UltimateItemsEditor extends JavaPlugin {
             editor.getTriggerEngine().shutdown();
         }
         editor.getItemStorage().shutdown();
+    }
+
+    private boolean reloading;
+
+    public void reloadModules(org.bukkit.command.CommandSender sender, java.util.Set<String> selected, boolean all) {
+        if (reloading) {
+            sender.sendMessage("§eYa hay una recarga en curso.");
+            return;
+        }
+        reloading = true;
+        getServer().getScheduler().runTask(this, () -> {
+            try {
+                reloadNow(sender, selected, all);
+            } catch (Exception failure) {
+                getLogger().log(Level.WARNING, "Error al recargar UltimateItemsEditor", failure);
+                sender.sendMessage("§cRecarga interrumpida. Revisa la consola: " + failure.getMessage());
+                reloading = false;
+            }
+        });
+    }
+
+    private void reloadNow(org.bukkit.command.CommandSender sender, java.util.Set<String> selected, boolean all)
+            throws IOException, org.bukkit.configuration.InvalidConfigurationException {
+        final ItemEditor editor = ItemEditor.INSTANCE;
+        if (all) ModuleConfig.migrate(moduleFile());
+        var candidate = ModuleConfig.read(moduleFile());
+        if (all && modules.customEnchantments() && new PluginModules(candidate, VersionUtils.hasModernItemApi()).customEnchantments()) {
+            editor.getTriggerEngine().enchantCatalog().validateReload();
+        }
+        if ((all || selected.contains("saved-items")) && editor.getItemStorage().busy()) {
+            sender.sendMessage("§eEl almacenamiento tiene operaciones pendientes. Vuelve a ejecutar el comando cuando terminen.");
+            reloading = false;
+            return;
+        }
+        reloadConfig();
+        if (all || selected.contains("saved-items")) categoriesConfig = null;
+
+        if (all) {
+            modules = new PluginModules(getConfig(), VersionUtils.hasModernItemApi());
+            editor.configure(modules);
+            editor.getStyleService().load();
+            report(sender, "config", "configuración y módulos efectivos", true);
+            report(sender, "vanilla", modules.vanilla() ? "editor reconstruido" : null, true);
+            report(sender, "templates", modules.templates() ? "plantillas y estilos cargados" : null, true);
+            report(sender, "language", editor.getStyleService().getLang().getActiveLang(), true);
+            report(sender, "components", modules.components() ? "editor de componentes disponible" : null, true);
+            getServer().getServicesManager().unregisterAll(this);
+            if (modules.triggerEngine()) {
+                var engine = editor.getTriggerEngine();
+                engine.load();
+                report(sender, "triggers", engine.isEnabled() ? engine.getRules().size() + " reglas activas" : null, true);
+                report(sender, "custom-commands", modules.customCommands() ? "motor de acciones activo" : null, true);
+                report(sender, "rule-files", modules.ruleFiles() ? engine.getDisabledInFiles()
+                        + " desactivadas · " + engine.getErrors().stream().filter(error -> error.startsWith("rules/")).count()
+                        + " avisos" : null, true);
+                report(sender, "custom-items", modules.active("custom-items")
+                        ? engine.customItems().getErrors().size() + " avisos" : null, true);
+                report(sender, "custom-enchantments", modules.customEnchantments() ? engine.enchantCatalog().entries().size()
+                        + " encantamientos · " + engine.getErrors().stream().filter(error -> error.startsWith("custom-enchantments.yml")).count()
+                        + " avisos" : null, true);
+                report(sender, "consumables", modules.consumables() ? engine.consumables().all().size()
+                        + " consumibles · " + engine.consumables().getErrors().size() + " avisos" : null, true);
+                report(sender, "mythicmobs", engine.hasMythicMobs() ? "integración conectada" : null, true);
+            } else {
+                for (String id : java.util.List.of("triggers", "custom-commands", "rule-files", "custom-items",
+                        "custom-enchantments", "consumables", "mythicmobs")) report(sender, id, null, true);
+            }
+            if (modules.consumables()) getServer().getServicesManager().register(ConsumableRewards.class,
+                    editor.getTriggerEngine().consumables()::createRewardItem, this, ServicePriority.Normal);
+            report(sender, "placeholderapi", isPlaceholderApiEnabled() ? "integración disponible" : null, true);
+        }
+
+        boolean success = true;
+        if (!all) {
+            java.util.Set<String> done = new java.util.HashSet<>();
+            for (String id : selected) {
+                if (java.util.Set.of("memory", "saved-items", "armor-sets", "textures").contains(id)) continue;
+                try {
+                    String result;
+                    switch (id) {
+                        case "config" -> result = "configuración leída";
+                        case "vanilla", "templates", "language", "components" -> {
+                            if (!id.equals("language") && !modules.active(id)) {
+                                report(sender, id, null, true);
+                                continue;
+                            }
+                            if (done.add("styles")) editor.getStyleService().reload();
+                            result = "estilos y mensajes leídos";
+                        }
+                        case "placeholderapi" -> result = isPlaceholderApiEnabled() ? "integración disponible" : null;
+                        default -> {
+                            String part = id.equals("custom-commands") ? "rule-files" : id;
+                            if (!done.add(part)) continue;
+                            result = editor.getTriggerEngine() == null || !modules.active(id)
+                                    ? null : editor.getTriggerEngine().reloadPart(part);
+                        }
+                    }
+                    report(sender, id, result, true);
+                } catch (RuntimeException failure) {
+                    success = false;
+                    report(sender, id, failure.getMessage(), false);
+                    getLogger().log(Level.WARNING, "No se pudo recargar " + id, failure);
+                }
+            }
+        }
+
+        if (all || selected.contains("armor-sets")) {
+            ArmorSets replacement = modules.active("armor-sets") ? new ArmorSets(this) : null;
+            boolean ok = replacement == null || replacement.prepare();
+            if (ok) {
+                if (armorSets != null) armorSets.stop();
+                armorSets = replacement;
+                if (armorSets != null) armorSets.activate();
+            }
+            report(sender, "armor-sets", ok ? replacement == null ? null : replacement.ids().size() + " conjuntos"
+                    : "armory.yml inválido", ok);
+            success &= ok;
+        }
+        if (all || selected.contains("saved-items")) {
+            boolean ok = !modules.savedItems() || editor.getItemStorage().reloadChecked();
+            report(sender, "saved-items", !ok ? "no se pudo leer el almacenamiento"
+                    : modules.savedItems() ? editor.getItemStorage().size() + " objetos cargados" : null, ok);
+            success &= ok;
+        }
+        if (all || selected.contains("memory")) {
+            editor.reloadMemory();
+            report(sender, "memory", "cachés reconstruibles y pantallas limpiadas. Borradores y cooldowns conservados", true);
+        }
+        if ((all || selected.contains("textures")) &&
+                (textures == null || !modules.active("textures") || !textures.sameDelivery())) {
+            java.util.Set<java.util.UUID> optedIn = textures == null ? java.util.Set.of() : textures.optedPlayers();
+            if (textures != null) textures.stop();
+            textures = null;
+            if (modules.active("textures")) {
+                textures = new at.dumphey.itemeditor.textures.TextureModule(this);
+                textures.start();
+                textures.restoreOptedPlayers(optedIn);
+            }
+        } else if (all) {
+            // The editor menu is new, but the live pack and player consent are still valid.
+            textures.registerMenu();
+        }
+        if (all || selected.contains("textures")) {
+            if (textures != null) {
+                final boolean previous = success;
+                textures.reload((ok, detail) -> {
+                    report(sender, "textures", detail, ok);
+                    finishReload(sender, previous && ok);
+                });
+                return;
+            }
+            report(sender, "textures", null, true);
+        }
+        finishReload(sender, success);
+    }
+
+    private void report(org.bukkit.command.CommandSender sender, String id, String detail, boolean success) {
+        sender.sendMessage((!success ? "§c[Error] " : detail == null ? "§7[Omitido] " : "§a[Recargado] ")
+                + id + (detail == null ? " · desactivado o no disponible" : " · " + detail));
+    }
+
+    private void finishReload(org.bukkit.command.CommandSender sender, boolean success) {
+        reloading = false;
+        sender.sendMessage(success ? "§aRecarga terminada." : "§eRecarga terminada con errores. Revisa los núcleos indicados.");
     }
 
     private void registerCommands() {

@@ -12,7 +12,6 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.AbstractArrow;
-import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
@@ -86,6 +85,27 @@ final class CatalogCombat implements Listener {
         });
         engine.registerCondition("catalog-test", (cfg, pc) -> {
             switch (String.valueOf(cfg)) {
+                case "submerged": return ctx -> ctx.player.getEyeLocation().getBlock().getType() == org.bukkit.Material.WATER;
+                case "rain": return ctx -> ctx.player.getWorld().hasStorm()
+                        && ctx.player.getLocation().getBlock().getLightFromSky() == 15;
+                case "ripe": return ctx -> {
+                    if (ctx.block == null) return false;
+                    switch (ctx.block.getType()) {
+                        case WHEAT: case CARROTS: case POTATOES: case BEETROOTS: case NETHER_WART:
+                            org.bukkit.block.data.BlockData data = ctx.block.getBlockData();
+                            if (!(data instanceof org.bukkit.block.data.Ageable)) return false;
+                            org.bukkit.block.data.Ageable crop = (org.bukkit.block.data.Ageable) data;
+                            return crop.getAge() == crop.getMaximumAge();
+                        default: return false;
+                    }
+                };
+                case "explosion": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.ENTITY_EXPLOSION)
+                        || cause(ctx, EntityDamageEvent.DamageCause.BLOCK_EXPLOSION);
+                case "freeze": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.FREEZE);
+                case "lava": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.LAVA);
+                case "drown": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.DROWNING);
+                case "wall": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.FLY_INTO_WALL);
+                case "lightning": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.LIGHTNING);
                 case "fall": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.FALL);
                 case "projectile": return ctx -> cause(ctx, EntityDamageEvent.DamageCause.PROJECTILE);
                 case "enemy-sword": return CatalogCombat::enemySword;
@@ -156,10 +176,14 @@ final class CatalogCombat implements Listener {
                 }
                 break;
             case DISORDER:
-                if (target instanceof Player) shuffle((Player) target);
+                if (target instanceof Player) engine.afterAttack(ctx, (owner, victim, damage) -> {
+                    if (victim.isValid() && !victim.isDead()) shuffle((Player) victim);
+                });
                 break;
             case DISARM:
-                if (target instanceof Player) disarm((Player) target);
+                if (target instanceof Player) engine.afterAttack(ctx, (owner, victim, damage) -> {
+                    if (victim.isValid() && !victim.isDead()) disarm((Player) victim);
+                });
                 break;
             case REFORGE:
                 if (target instanceof Player) repairHand(player, 10 * level);
@@ -204,7 +228,9 @@ final class CatalogCombat implements Listener {
                 if (repairHand(player, 2 * level)) ctx.setDamage(ctx.getDamage() * (1 - level * 0.05));
                 break;
             case BLEED:
-                if (target != null) bleed(player, target, level);
+                if (target != null) engine.afterAttack(ctx, (owner, victim, damage) -> {
+                    if (victim.isValid() && !victim.isDead()) bleed(owner, victim, level);
+                });
                 break;
             case PLANT: plant(ctx); break;
             case LAUNCH:
@@ -278,7 +304,7 @@ final class CatalogCombat implements Listener {
     private void mark(TriggerContext ctx, int bit) {
         if (!(ctx.event instanceof EntityShootBowEvent)) return;
         final Entity projectile = ((EntityShootBowEvent) ctx.event).getProjectile();
-        if (!(projectile instanceof Arrow)) return;
+        if (!(projectile instanceof AbstractArrow)) return;
         if (!listening) {
             Bukkit.getPluginManager().registerEvents(this, engine.plugin());
             listening = true;
@@ -290,9 +316,9 @@ final class CatalogCombat implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onArrowDamage(EntityDamageByEntityEvent event) {
-        if (!(event.getDamager() instanceof Arrow) || !(event.getEntity() instanceof LivingEntity)
+        if (!(event.getDamager() instanceof AbstractArrow) || !(event.getEntity() instanceof LivingEntity)
                 || event.getFinalDamage() <= 0) return;
-        final Arrow arrow = (Arrow) event.getDamager();
+        final AbstractArrow arrow = (AbstractArrow) event.getDamager();
         final int mask = arrowMask(arrow);
         if ((mask & (POISON | BLIND | WITHER)) == 0) return;
         final LivingEntity victim = (LivingEntity) event.getEntity();
@@ -303,8 +329,8 @@ final class CatalogCombat implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onArrowHit(ProjectileHitEvent event) {
-        if (!(event.getEntity() instanceof Arrow) || !(event.getEntity().getShooter() instanceof Player)) return;
-        final Arrow arrow = (Arrow) event.getEntity();
+        if (!(event.getEntity() instanceof AbstractArrow) || !(event.getEntity().getShooter() instanceof Player)) return;
+        final AbstractArrow arrow = (AbstractArrow) event.getEntity();
         final int mask = arrowMask(arrow);
         if ((mask & EXPLOSIVE) == 0) return;
         final PersistentDataContainer data = arrow.getPersistentDataContainer();
@@ -326,7 +352,7 @@ final class CatalogCombat implements Listener {
         });
     }
 
-    private int arrowMask(Arrow arrow) {
+    private int arrowMask(AbstractArrow arrow) {
         final PersistentDataContainer data = arrow.getPersistentDataContainer();
         final Integer mask = data.get(arrowKey, PersistentDataType.INTEGER);
         if (mask == null) return 0;
